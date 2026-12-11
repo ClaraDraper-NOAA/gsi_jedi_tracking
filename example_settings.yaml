@@ -1,0 +1,26 @@
+# Settings for track.py. Copy this for each set of experiments.
+title: Conventional obs 3DVar-FGAT, C384
+
+# Where to write the page (index.html) and statistics, and the group that can read them
+output: /scratch4/BMC/gsienkf/Clara.Draper/conv_3dfgat/track
+group: rstprod
+
+first_cycle: 2023040200
+last_cycle: 2023040518
+
+# path: COMROOT/<pslot>
+# system: gsi or jedi
+# analysis: directory with the analysis (default: atmos). atmos_jedi is JEDI in an experiment with
+#           DO_JEDI_COMPARE: "YES"
+# The first experiment is the reference (GSI) that the others are compared to, to show the drift.
+experiments:
+  - label: GSI
+    system: gsi
+    path: /scratch4/BMC/gsienkf/Clara.Draper/conv_3dfgat/COMROOT/conv_gsi_jedicmp_C384
+  - label: JEDI from GSI
+    system: jedi
+    path: /scratch4/BMC/gsienkf/Clara.Draper/conv_3dfgat/COMROOT/conv_gsi_jedicmp_C384
+    analysis: atmos_jedi
+  - label: JEDI
+    system: jedi
+    path: /scratch4/BMC/gsienkf/Clara.Draper/conv_3dfgat/COMROOT/conv_jedi_C384
