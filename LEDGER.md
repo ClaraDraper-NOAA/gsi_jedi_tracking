@@ -13,7 +13,7 @@ Rules:
 
 ## Open
 
-To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2), T-22 (sonde surge 12Z 3 Sep: cause F-36; cost difference and fix open).
+To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2).
 Running: E-2 (extended to 10 Sep, E-6). Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
 
 ## Entries
@@ -759,3 +759,9 @@ TRACK_DIR` runs from the crontab line after `track.py`, and pushes only when the
 https://claradraper-noaa.github.io/gsi_jedi_tracking/conv_C192_202609/ (crontab backup
 `track/crontab.before_pages`; settings backup `settings.yaml.pre_pages`). The claude.ai page stays as
 it is, updated only by Claude.
+
+**D-35** 2026-12-16 · decision (user) · Duplicate sonde reports (F-36, 12Z 3 Sep): ignore them for now. If
+another cycle (a different day) has the same surge of duplicated profiles, fix it by extending
+`filter_sonde_ps.py` (the D-9 script run after obsForge) to remove the duplicate T/q/uv reports as GSI
+does with `l_closeobs`, rather than adding a UFO filter. Closes T-22, except that the 12% initial-cost
+difference at that cycle is still unexplained (it's left as it is).
