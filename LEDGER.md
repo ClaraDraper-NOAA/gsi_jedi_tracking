@@ -14,7 +14,7 @@ Rules:
 ## Open
 
 To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2), T-22 (sonde surge 12Z 3 Sep).
-Running: E-2. Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
+Running: E-2 (extended to 10 Sep, E-6). Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
 
 ## Entries
 
@@ -720,3 +720,18 @@ cannot be rebased onto g-w's GDASApp pin 90e64216 (`atm_det_stage_bkg.yaml.j2` a
 `atmosphere_jcb_keys.yaml.j2` don't exist there), so the PR waits until #2365 merges and g-w updates its
 GDASApp hash. Checks at end of day: all 8 PRs (GDASApp 2332/2333/2336/2337/2365/2366, jcb-algorithms 24,
 g-w 5504) are drafts, all automatic checks pass, no merge conflicts. Hand-off written in HANDOFF.md.
+
+**E-6** 2026-12-16 · experiment · Run 2 finished (00Z 1 Sep to 18Z 5 Sep; GSI, JEDI from GSI, JEDI). No failed
+jobs; JEDI-vs-GSI no drift warnings; the only SERIOUS check_run flag was F-35. The user then asked to extend
+it by 5 days: IODA obs for 00Z 6 Sep to 18Z 10 Sep made with make_ioda.sh (obsForge ad34ebc9, same build;
+job 29216145, all 20 cycles completed; same 30 files per cycle, counts like the earlier days) into
+`conv_inputs/OBSFORGE`. Both EXPDIRs extended to 18Z 10 Sep (XML `gdas` cycledef and config.base EDATE;
+`.pre_extend` copies), cycling on from the 18Z 5 Sep forecasts. Tracking `last_cycle` → 2026091018 and its
+crontab line re-added (`crontab.before_extend`).
+
+**D-33** 2026-12-16 · decision (user) · Summary statistics from rstprod observations (counts, costs, RMS) may be
+public; the observations themselves may not. The ledger and this repository were pushed to the public
+GitHub repository on that basis. Added `make_page.py` (the page from saved statistics only; Python 3 and
+PyYAML, no netCDF4 or rstprod group, so it runs off Ursa; `track.py` now imports its page code from it),
+`pack_stats.sh` and PAGE.md (how to make the page on Ursa or on another machine, with a prompt for Claude).
+make_page.py gives the same index.html as `track.py --page`.

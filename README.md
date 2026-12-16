@@ -10,6 +10,9 @@ assimilated (matched report by report), and increments.
 | `setup_experiments.py` | Creates the experiments and their tracking settings |
 | `track.py` | Saves statistics for new cycles, and updates the web page (`index.html`) |
 | `page.html` | Template for the web page |
+| `make_page.py` | Makes the web page from saved statistics only (Python 3 + PyYAML; see `PAGE.md`) |
+| `pack_stats.sh` | Packs the statistics to make the page on another machine (`PAGE.md`) |
+| `check_run.py` | Flags serious GSI/JEDI differences per cycle |
 | `example_settings.yaml` | Example of the tracking settings, for experiments set up by hand |
 | `LEDGER.md` | Findings, decisions, experiments and to-dos, in order (append only) |
 | `KNOWN_DIFFERENCES.md` | Known differences between GSI and JEDI: check before investigating a mismatch |
@@ -33,7 +36,7 @@ and `DIR/NAME/OBSFORGE`.
 This creates two experiments in `DIR/NAME`. `NAME_gsi` cycles GSI, and also runs JEDI from the same
 backgrounds ("JEDI from GSI"). `NAME_jedi` cycles JEDI. `--crontab` starts them, and runs `track.py`
 every 30 minutes. Without it, the crontab lines are printed instead. Open `DIR/NAME/track/index.html`
-in a browser to see the page.
+in a browser to see the page. [PAGE.md](PAGE.md) explains how to rebuild it on Ursa or elsewhere.
 
 The crontab entry for `track.py` has to run during the experiments, as the workflow deletes most of the
 files it uses after 24 hours of cycling. Once it has saved all of the statistics for the last cycle, it

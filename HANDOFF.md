@@ -75,13 +75,18 @@ anything, tag the commits run 2 used: `exp/C192_202609_run2` on global-workflow_
 GDASApp 9ff87cac. The patch and the uncommitted GOES template aren't in any commit, so save
 `git diff` from both trees next to the tag.
 
-## 3. Run 2 (conv_C192_202609, 00Z 1 Sep to 18Z 5 Sep 2026): finished
+## 3. Run 2 (conv_C192_202609): extended to 18Z 10 Sep 2026
 
-All 20 cycles finished for GSI, JEDI-from-GSI and JEDI on 2026-12-16, and the page shows all of them. JEDI vs GSI
-had no drift warnings. The only serious check_run flag in the whole run is F-35 (sonde surge at 12Z 3 Sep), which
-isn't a fault. The other warnings are the known Himawari (type 242) count differences. track.py has removed its
-own crontab line. The two rocotorun lines for conv_C192_202609_gsi and _jedi are still in the crontab and can
-be removed.
+The first 5 days (00Z 1 Sep to 18Z 5 Sep) finished on 2026-12-16. JEDI vs GSI had no drift warnings, and
+the only serious check_run flag was F-35 (sonde surge at 12Z 3 Sep), which isn't a fault. The same day
+the run was extended to 18Z 10 Sep, with new IODA obs for 6–10 Sep (ledger E-6). These run without
+Claude:
+
+- the rocotorun crontab lines for conv_C192_202609_gsi and _jedi run the cycles;
+- the `track.py` crontab line collects the statistics every 30 minutes, and removes itself when
+  18Z 10 Sep is saved for all three experiments.
+
+When it's done, remove the two rocotorun lines. GSI runs about 6 cycles ahead of JEDI.
 
 Commands (PY = /scratch4/BMC/gsienkf/Clara.Draper/pw/software/.miniconda3c/bin/python3, P = this repo,
 T = /scratch4/BMC/gsienkf/Clara.Draper/conv_C192_202609/track):
@@ -94,10 +99,9 @@ $PY $P/check_run.py $T/stats              # serious errors (counts, cost, fit) b
 rocotostat -d <EXPDIR>/conv_C192_202609_gsi/conv_C192_202609_gsi.db -w <...>.xml | tail
 ```
 
-**The page.** Without Claude it can't be republished to its claude.ai link
-(https://claude.ai/artifact/Cs82MFSADmsHWgwM4s7HPX, private). `$T/index.html` is self-contained, so
-open it in a browser on your own machine after copying it over. It holds summary statistics from
-rstprod observations, so don't put it anywhere public.
+**The page.** [PAGE.md](PAGE.md) explains how to rebuild it with `make_page.py`, on Ursa or on another
+machine from a packed copy of the statistics. It also has a prompt to give Claude there. Summary
+statistics may be shared; the observations may not.
 
 A SERIOUS line from check_run.py on a new cycle means the two systems' counts or costs differ by more than
 the thresholds (counts under half the other side's, totals or costs off by more than 10%). The GOES problem

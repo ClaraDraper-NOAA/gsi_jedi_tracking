@@ -22,13 +22,14 @@ import subprocess
 import sys
 import tarfile
 import time
-from html import escape
 from os import chmod, replace, umask
 from pathlib import Path
 
 import netCDF4 as nc
 import numpy as np
 import yaml
+
+from make_page import all_cycles, last_day, make_page, stats_file, to_cycle
 
 HERE = Path(__file__).resolve().parent
 MIN_AGE = 180   # seconds since a file was written, to avoid reading partly written files
@@ -517,73 +518,11 @@ def collect_cycle(exp, reference, cycle, stats_path):
         print(f"{exp['label']} {cycle:%Y%m%d%H}: saved {', '.join(changed)}", flush=True)
 
 
-# ---- Web page ----
-
-def level_pressures():
-    """Nominal pressure (hPa) of the 127 model levels, from the top"""
-    return [float(x) for x in (HERE / 'levels.txt').read_text().split()]
-
-
-def make_page(settings, cycles, out_dir):
-    exps = []
-    for exp in settings['experiments']:
-        data = {}
-        for cycle in cycles:
-            path = stats_file(out_dir, exp, cycle)
-            if path.exists():
-                data[f'{cycle:%Y%m%d%H}'] = json.loads(path.read_text())
-                data[f'{cycle:%Y%m%d%H}'].pop('mtime', None)
-        exps.append({'label': exp['label'], 'system': exp['system'], 'data': data})
-    page = {'title': settings['title'], 'made': f'{dt.datetime.now(dt.timezone.utc):%H:%M UTC %d %b %Y}',
-            'cycles': [f'{c:%Y%m%d%H}' for c in cycles], 'exps': exps, 'levels': level_pressures()}
-    text = json.dumps(page, separators=(',', ':')).replace('</', '<\\/')
-    html = (HERE / 'page.html').read_text().replace('/*DATA*/null', text)
-    html = html.replace('/*TITLE*/', escape(settings['title']))
-    temporary = out_dir / 'index.tmp'
-    temporary.write_text(html)
-    replace(temporary, out_dir / 'index.html')
-    print(out_dir / 'index.html')
-
-
-def stats_file(out_dir, exp, cycle):
-    name = re.sub(r'\W+', '_', exp['label'].lower())
-    return out_dir / 'stats' / name / f'{cycle:%Y%m%d%H}.json'
-
-
 def private_dir(path, group):
     path.mkdir(parents=True, exist_ok=True)
     if group:
         shutil.chown(path, group=group)
     chmod(path, 0o2750)
-
-
-def to_cycle(value):
-    return dt.datetime.strptime(str(value), '%Y%m%d%H')
-
-
-def all_cycles(settings):
-    cycle = to_cycle(settings['first_cycle'])
-    cycles = []
-    while cycle <= to_cycle(settings['last_cycle']):
-        cycles.append(cycle)
-        cycle += dt.timedelta(hours=6)
-    return cycles
-
-
-def last_day(settings, out_dir):
-    """Last day for which all of the experiments have saved statistics for 18Z"""
-    last = 'none'
-    for cycle in all_cycles(settings):
-        if cycle.hour != 18:
-            continue
-        complete = []
-        for i, exp in enumerate(settings['experiments']):
-            path = stats_file(out_dir, exp, cycle)
-            saved = json.loads(path.read_text()) if path.exists() else {}
-            complete.append(all(x in saved for x in ('obs', 'inc') + (('diff',) if i else ())))
-        if all(complete):
-            last = f'{cycle:%Y%m%d}'
-    return last
 
 
 def finished(settings, out_dir):
