@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import os
 from os import umask
 from pathlib import Path
 
@@ -24,7 +25,8 @@ import yaml
 from track import private_dir
 
 HERE = Path(__file__).resolve().parent
-CASES = 'dev/ci/cases/weekly/C384_conv_3dfgat_{}.yaml'
+CASE_DIRS = ('dev/ci/cases/jedi_testing', 'dev/ci/cases/weekly')   # newest first
+CASE = '{}_conv_3dfgat_{}.yaml'     # resolution prefix (e.g. C384), system
 YAMLS = 'dev/ci/cases/yamls/conv_3dfgat_{}.yaml'
 GROUP = 'rstprod'
 
@@ -33,11 +35,19 @@ def fail(message):
     sys.exit(f'ERROR: {message}')
 
 
-def check_gw(gw, jedi_from_gsi):
+def case_path(gw, system, case='C384'):
+    for directory in CASE_DIRS:
+        path = gw / directory / CASE.format(case, system)
+        if path.exists():
+            return path
+    fail(f'{gw} does not have {CASE.format(case, system)} in any of {", ".join(CASE_DIRS)}')
+
+
+def check_gw(gw, jedi_from_gsi, case):
     for system in ('gsi', 'jedi'):
-        for name in (CASES, YAMLS):
-            if not (gw / name.format(system)).exists():
-                fail(f'{gw} does not have {name.format(system)}')
+        case_path(gw, system, case)
+        if not (gw / YAMLS.format(system)).exists():
+            fail(f'{gw} does not have {YAMLS.format(system)}')
     for exe in ('gsi.x', 'gdas.x'):
         if not (gw / 'exec' / exe).exists():
             fail(f'{gw}/exec/{exe} is missing: build and link global-workflow first')
@@ -54,10 +64,11 @@ def replace_line(text, pattern, new):
 
 def create_experiment(gw, root, pslot, system, args, tmp):
     """Make copies of the case files with our changes, and create the experiment from them"""
-    case = (gw / CASES.format(system)).read_text()
+    case = case_path(gw, system, args.case).read_text()
     settings = (gw / YAMLS.format(system)).read_text()
-    if system == 'gsi' and args.jedi_from_gsi:
-        settings = replace_line(settings, r'^(  DO_JEDI_COMPARE:).*$', r'\1 "YES"')
+    if system == 'gsi' and (args.jedi_from_gsi or 'DO_JEDI_COMPARE' in settings):
+        flag = '"YES"' if args.jedi_from_gsi else '"NO"'
+        settings = replace_line(settings, r'^(  DO_JEDI_COMPARE:).*$', rf'\1 {flag}')
     settings_file = tmp / f'{system}.yaml'
     settings_file.write_text(settings)
     case = replace_line(case, r'^(  yaml:).*$', rf'\1 {settings_file}')
@@ -75,25 +86,33 @@ def create_experiment(gw, root, pslot, system, args, tmp):
         fail(f'could not create {pslot}:\n{result.stdout[-3000:]}')
 
 
-def analysis_dates(gw, last_cycle):
+def analysis_dates(gw, last_cycle, case_name):
     """First and last analysis. The first is 6 hours after idate, which only has a forecast"""
-    case = (gw / CASES.format('gsi')).read_text()
+    case = case_path(gw, 'gsi', case_name).read_text()
     dates = {key: re.search(rf'^  {key}: (\d+)', case, re.M).group(1) for key in ('idate', 'edate')}
     first = dt.datetime.strptime(dates['idate'], '%Y%m%d%H') + dt.timedelta(hours=6)
     return f'{first:%Y%m%d%H}', last_cycle or dates['edate']
 
 
-def check_obs(gw, first, last):
-    match = re.search(r'^  IODADIR: "?([^"\n]+)', (gw / YAMLS.format('jedi')).read_text(), re.M)
+def ioda_dir(gw, root):
+    """IODADIR from the JEDI settings. A template reads IODA_ROOT, else RUNTESTS (= root)/OBSFORGE"""
+    value = re.search(r'^  IODADIR: "?([^"\n]+)', (gw / YAMLS.format('jedi')).read_text(), re.M).group(1)
+    if '{{' in value:
+        return Path(os.environ.get('IODA_ROOT', root / 'OBSFORGE'))
+    return Path(value.split('#')[0].strip())
+
+
+def check_obs(gw, root, first, last):
+    obs_dir = ioda_dir(gw, root)
     cycle, end = (dt.datetime.strptime(c, '%Y%m%d%H') for c in (first, last))
     missing = []
     while cycle <= end:
-        obs = Path(match.group(1)) / f'gdas.{cycle:%Y%m%d}' / f'{cycle:%H}' / 'atmos'
+        obs = obs_dir / f'gdas.{cycle:%Y%m%d}' / f'{cycle:%H}' / 'atmos'
         if not obs.is_dir() or not any(obs.iterdir()):
             missing.append(f'{cycle:%Y%m%d%H}')
         cycle += dt.timedelta(hours=6)
     if missing:
-        fail(f'no IODA files in {match.group(1)} for {", ".join(missing)}')
+        fail(f'no IODA files in {obs_dir} for {", ".join(missing)}')
 
 
 def check_oa_settings(root, name):
@@ -121,8 +140,10 @@ def write_settings(root, name, args, first, last):
 
 def crontab_lines(root, name, settings):
     lines = []
-    for system in ('gsi', 'jedi'):
-        pslot = f'{name}_{system}'
+    # gsi and jedi, plus any extra experiments (e.g. twins) set up by hand in the same EXPDIR
+    pslots = [f'{name}_gsi', f'{name}_jedi']
+    pslots += sorted(d.name for d in (root / 'EXPDIR').glob(f'{name}_*') if d.name not in pslots)
+    for pslot in pslots:
         text = (root / 'EXPDIR' / pslot / f'{pslot}.crontab').read_text()
         lines += [f'#### {pslot}'] + [line for line in text.splitlines() if 'rocotorun' in line]
     track = subprocess.run([sys.executable, str(HERE / 'track.py'), str(settings), '--cron'],
@@ -147,6 +168,8 @@ def main():
     parser.add_argument('--dir', type=Path, required=True, help='the experiments go in DIR/NAME')
     parser.add_argument('--account', default='gsienkf')
     parser.add_argument('--title', help='title for the web page')
+    parser.add_argument('--case', default='C384',
+                        help='resolution prefix of the case files, <CASE>_conv_3dfgat_<system>.yaml')
     parser.add_argument('--last-cycle', help='YYYYMMDDHH (default: from the case files)')
     parser.add_argument('--no-jedi-from-gsi', dest='jedi_from_gsi', action='store_false')
     parser.add_argument('--crontab', action='store_true', help='start the experiments and tracking')
@@ -158,9 +181,9 @@ def main():
     gw, root = args.gw.resolve(), args.dir.resolve() / args.name
     if root.exists():
         fail(f'{root} already exists')
-    check_gw(gw, args.jedi_from_gsi)
-    first, last = analysis_dates(gw, args.last_cycle)
-    check_obs(gw, first, last)
+    check_gw(gw, args.jedi_from_gsi, args.case)
+    first, last = analysis_dates(gw, args.last_cycle, args.case)
+    check_obs(gw, root, first, last)
 
     umask(0o027)
     private_dir(root, GROUP)

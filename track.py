@@ -2,7 +2,8 @@
 """
 Track GSI and JEDI conventional obs experiments: save statistics for each cycle, and make a web page.
 
-    track.py settings.yaml            save statistics for any new cycles, and update the page
+    track.py settings.yaml            save statistics for any new cycles, and update the page. Once
+                                      the last cycle is saved, remove the --cron line from the crontab
     track.py settings.yaml --page     only update the page
     track.py settings.yaml --cron     print the crontab line to run this every 30 minutes
     track.py settings.yaml --day      print the last day that all of the experiments have completed
@@ -17,6 +18,7 @@ import gzip
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import time
@@ -140,6 +142,161 @@ def jedi_obs_var(ds, var, names, out, have_oa):
         out.departures('oa', var, types[used], dep['oa'][used] * JEDI_SCALE[var])
 
 
+# ---- O-F on the observations that both experiments assimilated ----
+# Each report is matched to the reference's (GSI's) by station ID, type, position, time and (above the
+# surface) pressure, as in conv_3dfgat/compare/tools/compare.py. Repeats of a key are paired in order of
+# the observed value.
+
+SURFACE_TYPES = lambda typ: ((typ >= 180) & (typ < 200)) | ((typ >= 280) & (typ < 300))
+SATWIND_TYPES = lambda typ: (typ >= 240) & (typ <= 260)
+JEDI_ORDER = {'t': ['virtualTemperature', 'airTemperature', 'airTemperatureAt2M'],
+              'q': ['specificHumidity', 'specificHumidityAt2M'], 'ps': ['stationPressure'],
+              'uv': ['windEastward']}
+
+
+def match_keys(var, sid, typ, lat, lon, pres, hours, value):
+    """Keys to match reports between systems. pres in hPa, hours from the analysis time"""
+    import pandas as pd
+    typ = typ.astype(int)
+    # JEDI has one ID for 130, and none for AMVs or ASCAT (290)
+    sid = np.where(np.isin(typ, [130, 230, 290]) | SATWIND_TYPES(typ), '', sid)
+    hours = np.round(np.round(hours * 60) / 60, 3)
+    key = pd.Series(sid).str.cat([pd.Series(typ.astype(str)), pd.Series(np.round(lat, 2).astype(str)),
+                                  pd.Series((np.round(lon % 360, 2) % 360).astype(str)),
+                                  pd.Series(np.where(SATWIND_TYPES(typ), '', hours.astype(str)))], sep='|')
+    if var != 'ps':
+        key = key.where(SURFACE_TYPES(typ), key + '|' + pd.Series(np.round(pres, 1).astype(str)))
+    frame = pd.DataFrame({'key': key, 'value': value})
+    return key, frame.sort_values('value').groupby('key').cumcount().sort_index().to_numpy()
+
+
+def sid_strings(chars):
+    return np.array([b''.join(x).decode(errors='ignore').strip() for x in np.ma.filled(chars, b' ')])
+
+
+def gsi_records(tar_path):
+    """{var: DataFrame(key, n, typ, used, of)}, from the background (ges) diags"""
+    import pandas as pd
+    out = {}
+    with tarfile.open(tar_path) as tar:
+        for member in tar.getmembers():
+            match = re.match(r'(?:\./)?diag_conv_(ps|t|q|uv)_ges\.', member.name)
+            if not match:
+                continue
+            kind = match.group(1)
+            data = tar.extractfile(member).read()
+            data = gzip.decompress(data) if member.name.endswith('.gz') else data
+            with nc.Dataset('gsi', memory=data) as ds:
+                if ds.dimensions['nobs'].size == 0:
+                    continue
+                g = lambda n: filled(ds[n])
+                o1 = g('u_Observation' if kind == 'uv' else 'Observation')
+                frame = pd.DataFrame({'sid': sid_strings(ds['Station_ID'][:]), 'typ': g('Observation_Type'),
+                                      'lat': g('Latitude'), 'lon': g('Longitude'), 'p': g('Pressure'),
+                                      'hours': g('Time'), 'o1': o1,
+                                      'used': np.asarray(ds['Analysis_Use_Flag'][:]) == 1})
+                if kind == 'uv':
+                    frame['of_u'] = g('u_Obs_Minus_Forecast_adjusted')
+                    frame['of_v'] = g('v_Obs_Minus_Forecast_adjusted')
+                else:
+                    frame[f'of_{kind}'] = g('Obs_Minus_Forecast_adjusted') * GSI_SCALE[kind]
+            out.setdefault(kind, []).append(frame)
+    result = {}
+    for kind, frames in out.items():
+        frame = pd.concat(frames, ignore_index=True)
+        # the same report can be in the diags of several PEs
+        frame = frame.drop_duplicates(['sid', 'typ', 'lat', 'lon', 'p', 'hours', 'o1'], ignore_index=True)
+        scale = 100. if kind == 'ps' else 1.    # sort on the same units as JEDI
+        frame['key'], frame['n'] = match_keys(kind, frame.sid.to_numpy(), frame.typ.to_numpy(),
+                                              frame.lat.to_numpy(), frame.lon.to_numpy(), frame.p.to_numpy(),
+                                              frame.hours.to_numpy(), frame.o1.to_numpy() * scale)
+        result[kind] = frame
+    return result
+
+
+def jedi_records(tar_path, cycle):
+    """{var: DataFrame(key, n, typ, used, of)}, using the background QC (EffectiveQC0) as for O-F"""
+    import pandas as pd
+    t0 = cycle.replace(tzinfo=dt.timezone.utc).timestamp()
+    out = {}
+    with tarfile.open(tar_path) as tar:
+        for member in tar:
+            if not member.name.endswith('.nc'):
+                continue
+            with nc.Dataset('jedi', memory=tar.extractfile(member).read()) as ds:
+                if 'hofx0' not in ds.groups:
+                    continue
+                meta = ds['MetaData']
+                for kind, names in JEDI_ORDER.items():
+                    names = [n for n in names if n in ds['hofx0'].variables]
+                    if not names:
+                        continue
+                    tname = next((n for n in names if n in ds['ObsType'].variables), None) or \
+                        next(t for t in ('windEastward', 'stationPressure', 'pressure')
+                             if t in ds['ObsType'].variables)
+                    size = ds['ObsType'][tname].size
+                    sid = np.array([str(x).strip() for x in meta['stationIdentification'][:]]) \
+                        if 'stationIdentification' in meta.variables else np.full(size, '')
+                    pres = filled(meta['pressure']) / 100. if 'pressure' in meta.variables else np.full(size, np.nan)
+                    frame = pd.DataFrame({'typ': np.ma.filled(ds['ObsType'][tname][:], -1).astype(float),
+                                          'used': False})
+                    # T: virtual where it was used, otherwise sensible; one per report
+                    o1, of = np.full(size, np.nan), np.full(size, np.nan)
+                    for name in names:
+                        used_here = (np.ma.filled(ds['EffectiveQC0'][name][:], 1) == 0) & ~frame.used.to_numpy()
+                        # for uv, order repeats by u as in gsi_records
+                        if name in ds['ObsValue'].variables and not (kind == 'uv' and name != 'windEastward'):
+                            value = filled(ds['ObsValue'][name])
+                            o1 = np.where(np.isnan(o1) | used_here, value, o1)
+                        of = np.where(used_here, filled(ds['ombg'][name]), of)
+                        frame['used'] = frame.used.to_numpy() | used_here
+                    if kind == 'uv':
+                        frame['used'] &= np.ma.filled(ds['EffectiveQC0']['windNorthward'][:], 1) == 0
+                        frame['of_u'] = filled(ds['ombg']['windEastward'])
+                        frame['of_v'] = filled(ds['ombg']['windNorthward'])
+                    else:
+                        frame[f'of_{kind}'] = of * JEDI_SCALE[kind]
+                    frame['key'], frame['n'] = match_keys(
+                        kind, sid, frame.typ.to_numpy(), filled(meta['latitude']), filled(meta['longitude']),
+                        pres, (filled(meta['dateTime']) - t0) / 3600., o1)
+                    out.setdefault(kind, []).append(frame)
+    return {kind: pd.concat(frames, ignore_index=True) for kind, frames in out.items()}
+
+
+def matched_obs(own, reference):
+    """
+    For each variable and report type: n, and [sum, sum of squares] of O-F for this experiment ('of')
+    and for the reference ('ref'), over the reports that both assimilated.
+    """
+    stats = {}
+    for kind, frame in own.items():
+        if kind not in reference:
+            continue
+        ref = reference[kind]
+        both = frame[frame.used].merge(ref[ref.used], on=['key', 'n'], suffixes=('', '_ref'))
+        for var in ('u', 'v') if kind == 'uv' else (kind,):
+            a, b = both[f'of_{var}'].to_numpy(), both[f'of_{var}_ref'].to_numpy()
+            ok = np.isfinite(a) & np.isfinite(b)
+            for typ in np.unique(both.typ_ref.to_numpy()[ok]):
+                sel = ok & (both.typ_ref.to_numpy() == typ)
+                stats[f'{var}|{int(typ)}'] = {'n': int(sel.sum()),
+                                              'of': [float(a[sel].sum()), float((a[sel]**2).sum())],
+                                              'ref': [float(b[sel].sum()), float((b[sel]**2).sum())]}
+    return stats
+
+
+_RECORDS = {}
+
+
+def records(exp, path, cycle):
+    """Matching records for one file, kept while the file is unchanged"""
+    key = (str(path), path.stat().st_mtime)
+    if key not in _RECORDS:
+        _RECORDS.clear() if len(_RECORDS) > 4 else None
+        _RECORDS[key] = gsi_records(path) if exp['system'] == 'gsi' else jedi_records(path, cycle)
+    return _RECORDS[key]
+
+
 # ---- Objective function ----
 
 def gsi_cost(path):
@@ -234,6 +391,21 @@ def analysis_difference(path, minus):
                            lats, a['tmp'].shape[1])
 
 
+def effective_files(exp, cycle):
+    """
+    Files for the effective increment: the model state at the start of the forecast, and the
+    background. Not the analysis file, as the workflow makes that by adding the increment to the
+    background. There is no forecast from atmos_jedi.
+    """
+    run = exp.get('run', 'gdas')
+
+    def path(time, hour):
+        return Path(exp['path']) / f'{run}.{time:%Y%m%d}' / f'{time:%H}' / 'model' / 'atmos' / \
+            'history' / f'{run}.t{time:%H}z.atm.f{hour:03d}.nc'
+
+    return path(cycle, 0), path(cycle - dt.timedelta(hours=6), 6)
+
+
 # ---- Saving the statistics ----
 
 def ready(path):
@@ -301,6 +473,19 @@ def collect_cycle(exp, reference, cycle, stats_path):
         saved.setdefault('mtime', {})[section] = mtime
         changed.append(section)
     if exp is not reference:
+        ref_obs = Path(reference['path']) / f'{run}.{cycle:%Y%m%d}' / f'{cycle:%H}' / 'analysis' / \
+            reference.get('analysis', 'atmos') / f'{prefix}cnvstat.tar'
+        if ready(files['obs']) and ready(ref_obs):
+            mtime = [files['obs'].stat().st_mtime, ref_obs.stat().st_mtime]
+            if saved.get('mtime', {}).get('matched') != mtime:
+                try:
+                    saved['matched'] = matched_obs(records(exp, files['obs'], cycle),
+                                                   records(reference, ref_obs, cycle))
+                    saved.setdefault('mtime', {})['matched'] = mtime
+                    changed.append('matched')
+                except Exception as error:
+                    print(f'WARNING: could not match {files["obs"]} to {ref_obs}: {error!r}',
+                          file=sys.stderr)
         function, path, minus = difference_files(exp, reference, cycle)
         if ready(path) and ready(minus):
             mtime = [path.stat().st_mtime, minus.stat().st_mtime]
@@ -311,6 +496,19 @@ def collect_cycle(exp, reference, cycle, stats_path):
                     changed.append('diff')
                 except Exception as error:
                     print(f'WARNING: could not compare {path} and {minus}: {error!r}',
+                          file=sys.stderr)
+    if exp.get('analysis', 'atmos') == 'atmos':
+        # The forecast files are only kept for a day or so
+        start, background = effective_files(exp, cycle)
+        if ready(start) and ready(background):
+            mtime = [start.stat().st_mtime, background.stat().st_mtime]
+            if saved.get('mtime', {}).get('eff') != mtime:
+                try:
+                    saved['eff'] = analysis_difference(start, background)
+                    saved.setdefault('mtime', {})['eff'] = mtime
+                    changed.append('eff')
+                except Exception as error:
+                    print(f'WARNING: could not compare {start} and {background}: {error!r}',
                           file=sys.stderr)
     if changed:
         temporary = stats_path.with_suffix('.tmp')
@@ -388,6 +586,44 @@ def last_day(settings, out_dir):
     return last
 
 
+def finished(settings, out_dir):
+    """Whether all of the statistics are saved for the last cycle of every experiment"""
+    cycle = to_cycle(settings['last_cycle'])
+    for i, exp in enumerate(settings['experiments']):
+        expected = {'obs', 'cost', 'inc'}
+        if i:
+            expected.add('diff')
+        if exp.get('analysis', 'atmos') == 'atmos':
+            expected.add('eff')
+        path = stats_file(out_dir, exp, cycle)
+        if not path.exists() or not expected <= set(json.loads(path.read_text())):
+            return False
+    return True
+
+
+def remove_from_crontab(settings_path, out_dir):
+    """Remove the crontab line that runs this script for these settings, and the comment above it"""
+    old = subprocess.run(['crontab', '-l'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if old.returncode:
+        print(f'WARNING: could not read the crontab: {old.stderr.strip()}', file=sys.stderr)
+        return
+    keep, removed = [], []
+    for line in old.stdout.splitlines():
+        if not line.lstrip().startswith('#') and 'track.py' in line and str(settings_path) in line:
+            removed.append(line)
+            if keep and keep[-1].lstrip().startswith('#') and 'tracking' in keep[-1]:
+                removed.insert(0, keep.pop())
+            continue
+        keep.append(line)
+    if not removed:
+        return
+    backup = out_dir / 'crontab.before_removal'
+    backup.write_text(old.stdout)
+    subprocess.run(['crontab', '-'], input='\n'.join(keep) + '\n', text=True, check=True)
+    print('All cycles saved: removed from the crontab (the old one is in '
+          f'{backup}):\n' + '\n'.join(removed), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -427,6 +663,8 @@ def main():
                     private_dir(directory, group)
                 collect_cycle(exp, settings['experiments'][0], cycle, path)
     make_page(settings, cycles, out_dir)
+    if not args.page and finished(settings, out_dir):
+        remove_from_crontab(args.settings.resolve(), out_dir)
 
 
 if __name__ == '__main__':

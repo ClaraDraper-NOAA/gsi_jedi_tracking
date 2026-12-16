@@ -1,0 +1,171 @@
+# Branch stack for the conventional-obs JEDI work: what is developed where, and how it combines.
+# See STRATEGY.md for the rules, HANDOFF.md for what to do next. Status as of 2026-12-15 (end of day):
+# all PRs below are drafts with every automatic check passing and no merge conflicts. Entries marked
+# "planned" or listed under `unsorted` are still to be done.
+#
+# Layers (built in this order, lowest first):
+#   topic        one branch per upstream PR, based on the target repo's develop
+#   integration  develop + all topics merged ("trained"); rebuilt, never edited by hand
+#   comparison   integration + comparison-only commits (simplify GSI and JEDI to the same method)
+
+repos:
+  gw:
+    upstream: NOAA-EMC/global-workflow
+    fork: ClaraDraper-NOAA/global-workflow      # remote `mine`
+    integration: {branch: int/conv_trained, remote: mine, status: planned}
+    comparison: {branch: exp/conv_compare, remote: mine, status: planned,
+                 today: "global-workflow_conv_cmp, branch jedi/conv_compare (local) + uncommitted conv_branch_settings.patch"}
+    pins: {integration: {gdas: integration, gsi: develop}, comparison: {gdas: comparison, gsi: comparison}}
+  gdas:
+    upstream: NOAA-EMC/GDASApp                  # no fork: GDASApp CI fails on forks, so all branches live on NOAA-EMC
+    integration: {branch: feature/testconv, remote: origin, status: exists, rebuild: true,
+                  note: "merge of the 4 topics + 3 commits to sort (see unsorted); no one else uses it"}
+    comparison: {branch: feature/conv_compare, remote: origin, status: planned}
+  gsi:
+    upstream: NOAA-EMC/GSI
+    fork: ClaraDraper-NOAA/GSI                  # remote `mine`
+    integration: {branch: develop}              # no GSI topics: GSI changes are comparison-only
+    comparison: {branch: exp/conv_compare, remote: mine, status: planned,
+                 today: "jedi/conv_training @ 123e734a2 (station-ID matching in setup t/q/ps, land cover class in setup t/q)"}
+  jcb-algorithms:
+    upstream: NOAA-EMC/jcb-algorithms           # GDASApp submodule parm/jcb-algorithms
+    integration: {branch: TBD, status: planned}
+
+topics:
+  - id: gdas-aircraft
+    repo: gdas
+    branch: feature/conv_aircraft
+    pr: 2332
+    pr_status: draft                         # head 277f6fe0; label DO NOT MERGE until ufo-4555 is in GDASApp's ufo pin
+    needs: [ufo-4555]
+    title: Update aircraft yaml to approximate GSI
+  - id: gdas-sonde-surface
+    repo: gdas
+    branch: feature/conv_sonde_surface_v2
+    pr: 2333
+    pr_status: draft                         # head 66687041 (adds spfh2m / 2 m q surface DA var); label DO NOT MERGE until ufo-4555
+    needs: [ufo-4555]
+    title: Add humidity to sfcshp, adpsfc and humidity and winds to sondes
+  - id: gdas-satwind
+    repo: gdas
+    branch: feature/conv_satwind_templates_v2
+    pr: 2336
+    pr_status: draft                         # head b656594f: shared retrieval_amv_abi_goes.yaml.j2, goes-16..19 include it, goes-19 in atm_obs_list
+    title: Update satwinds templates
+  - id: gdas-ascat
+    repo: gdas
+    branch: feature/conv_ascat_osw_v2
+    pr: 2337
+    pr_status: draft                         # head b2778e35: 273 K skin temperature check now min_exclusive (as GSI)
+    title: Update ASCAT winds, add MetOp BC
+  - id: gdas-atm-3dfgat
+    repo: gdas
+    branch: feature/atm_3dfgat
+    pr: 2365
+    pr_status: draft
+    head: 219288d5                           # on develop 80f3c872; clone gerrit-hera/GDASApp_topics
+    title: Atmospheric 3DVar-FGAT as an option (DO_FGAT, default off)
+    note: >-
+      From 9ff87cac: DO_FGAT switch in atm_det_config, f003/f006/f009 background staging, FGAT background /
+      pseudo-model / increment-writer templates, atmosphere_3dfgat_outer_loop_1. Added: outer_loop_2 (develop
+      defaults to 2 outer loops), atmosphere_fgat keys, and a shared model/atmosphere/atmosphere_obs_get_values.yaml.j2
+      (linear time interpolation when FGAT is on) included at the end of all 69 atmosphere obs templates.
+      Tested 2026-12-15 with jcb on GDASApp's client test config: FGAT off renders identically to develop (3DVar);
+      FGAT on gives 3D-FGAT with get values in all 67 observers and 2 outer loops; staging gives 2 or 8 files.
+  - id: jcb-3dfgat-final-eval
+    repo: jcb-algorithms
+    branch: feature/fgat_final_evaluation
+    pr: 24
+    pr_status: draft                         # head 6bf9124 on develop 139647e; clone gerrit-hera/jcb-algorithms_topics
+    ci_helper: "empty branch feature/fgat_final_evaluation in NOAA-EMC/jcb (= jcb develop 93fa13cd), required by the jcb-algorithms client test; delete after #24 merges"
+    title: "Add `fgat final evaluation` to 3dfgat.yaml.j2"
+  - id: gw-jedi-gsi-cycling
+    repo: gw
+    branch: jedi/conv_test_trained           # on `mine`, head 10cacbaca: everything in one commit, to be split (proposed below)
+    pr: null
+    pr_status: not opened
+    title: (bundle) cycling JEDI and GSI 3DVar-FGAT examples + JEDI from GSI + options
+    proposed_split:
+      - id: gw-jedi-from-gsi
+        branch: feature/jedi_from_gsi
+        pr: 5504
+        pr_status: draft                     # head 57706969a on develop 4c514f0ea, on `mine`; pins GDASApp d1a0f2dd
+        issue: 5494
+        clone: gerrit-hera/global-workflow_topics
+        tested: >-
+          every added line identical to the tested PR branch; create_experiment + setup_workflow on C96_atm3DVar with
+          the options off (32 tasks, unchanged) and on (34 tasks: + atmanlinit/var/fv3inc/final, gdas_fcst waits
+          on atmanlfinal, obsforge dependency, no-sats obs list, gaussian increments, radiance monitoring off)
+        contents: >-
+          DO_JEDI_COMPARE (config.base, defaults, gfs_cycled.py, gfs_tasks.py, JGLOBAL_ATM_ANALYSIS_FINALIZE,
+          config.cleanup) and NO_SATS (config.anal, config.atmanl, config.atmensanl, config.base, defaults);
+          FGAT_FINAL_EVAL (user confirmed 2026-12-15)
+        needs: [gdas-jedi-from-gsi]
+      - id: gw-gsi-diag-options
+        contents: DIAG_ANL_LOOP (config.analdiag.j2, exglobal_atmos_diag.sh), MAKE_PREPBUFR (config.prep.j2), NSST_UNCOUPLED (config.nsst, config.sfcanl_gcycle)
+      - id: gw-ursa-resources
+        contents: config.resources.URSA memory for atmanlvar / atmanlfv3inc
+      - id: gw-atm-3dfgat
+        branch: feature/atm_3dfgat               # g-w companion of GDASApp #2365
+        pr: null
+        pr_status: "pushed to mine (a125b4b72 on develop 61839900e), not opened: needs g-w's GDASApp pin to include #2365"
+        contents: DO_FGAT in config.atmanl.j2; BKG_TSTEP PT3H with DO_FGAT in pygfs/task/atm_analysis.py
+        needs: [gdas-atm-3dfgat]
+      - id: gw-conv-3dfgat-cases
+        contents: CI cases conv_3dfgat_gsi/jedi (sets DO_FGAT, NO_SATS, ...); jedi.py / atm_analysis.py changes to check
+        needs: [gw-jedi-from-gsi, gw-gsi-diag-options, gdas-atm-3dfgat]
+  - id: gdas-jedi-from-gsi
+    repo: gdas
+    branch: feature/jedi_from_gsi
+    pr: 2366
+    pr_status: draft                         # head d1a0f2dd on 90e64216 (g-w develop's pin); bump jcb-algorithms pin after jcb #24 merges
+    contents: >-
+      atm_obs_list_no_sats.yaml.j2, derived when rendered from atm_obs_list.yaml.j2 by dropping radiance_*,
+      gnssro*, retrieval_ozone_* (so the obs PRs need not touch it; goes-19 arrives via gdas-satwind's list);
+      fgat_final_evaluation key in jcb-base
+    needs: [jcb-3dfgat-final-eval (if FGAT_FINAL_EVAL goes here)]
+
+dependencies:                                 # upstream changes we wait for, not ours to PR
+  - id: ufo-4555
+    what: UFO ObsErrorFactorConventional overflow fix (ufo 71300a1f), with matching ioda 5a290302 and oops 0b25df98 pins
+    status: merged upstream in JCSDA-internal; not yet in GDASApp develop's ufo pin (ac180da1). #2332 and #2333 wait for it (noted in their PR bodies)
+    note: .gitmodules points ufo at JCSDA-internal; must not go into a PR as is
+  - id: fv3-jedi-pending
+    what: fv3-jedi pin to a pending PR (GDASApp a129e110 in feature/testconv)
+    status: check which fv3-jedi PR and whether merged
+
+comparison_only:                              # commits for the comparison layers (never PRs)
+  gdas:
+    - aircraft bias correction off (atmosphere_jcb_keys, from 9ff87cac)
+    - obs list without ATMS / all conventional obs (atm_obs_list, from 9ff87cac)
+    - gsibec namelist only uses LOCALIZATION_TYPE when DOHYBVAR (gdasapp_static_berror.patch)
+  gw:
+    - >-
+      conv_branch_settings.patch: C192/C384 cases, make_ics/make_ioda/obsForge scripts, filter_sonde_ps.py,
+      parm/conv_3dfgat (convinfo incl. GOES-19 rows, aircftbias_empty, obsForge config), config.anal,
+      config.base.j2, defaults.yaml, .gitmodules
+  gsi:
+    - station-ID matching (jedi/conv_training 123e734a2)
+
+unsorted:                                     # work that exists but is not yet in its layer
+  - what: GDASApp a62e3a60 "updates to the obs PR's" (feature/testconv only)
+    contents: >-
+      drops dropsondes (132/232 from adpupa, 182 from sfcshp); aircraft VarBC off; aircraft obs error inflation
+      x1.2 for all and x10 for type 130 at or above 500 hPa
+    goes_to: USER DECISION - these contradict the PR descriptions of #2332/#2333, so probably comparison_only
+  - what: GDASApp ufo/ioda/oops pins
+    where: uncommitted in global-workflow_conv_pr/sorc/gdas.cd
+    goes_to: [integration (until GDASApp develop pins a ufo with ufo-4555)]
+# Done 2026-12-15: 9ff87cac FGAT parts -> gdas-atm-3dfgat; spfh2m -> gdas-sonde-surface; GOES shared template ->
+# gdas-satwind (T-19); UFO stopgaps were already absent from the topic branches; 273 K check -> gdas-ascat.
+
+experiments:                                  # what each run used (all from uncommitted trees so far)
+  - name: conv_3dfgat (Apr 2023)
+    gw: global-workflow_convtest @ e8b134b16 + uncommitted
+    gdas: 9ff87cac + uncommitted
+    gsi: 123e734a2
+  - name: conv_C192_202609 run 1 and run 2
+    gw: global-workflow_conv_cmp @ 10cacbaca + conv_branch_settings.patch (uncommitted)
+    gdas: 9ff87cac + uncommitted (run 2 adds the GOES shared template)
+    gsi: 123e734a2
+    note: tag these commits before rebuilding any branch

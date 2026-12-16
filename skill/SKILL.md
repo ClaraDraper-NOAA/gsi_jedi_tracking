@@ -7,6 +7,12 @@ The code is in /scratch4/BMC/gsienkf/Clara.Draper/gerrit-hera/gsi_jedi_tracking 
 README.md). It is kept outside global-workflow on purpose. Run it with
 /scratch4/BMC/gsienkf/Clara.Draper/pw/software/.miniconda3c/bin/python3.
 
+Read P/LEDGER.md (the Open list first) and P/KNOWN_DIFFERENCES.md before starting. Record findings,
+decisions, experiments and to-dos in the ledger as they happen (append only; keep its Open list current),
+and check KNOWN_DIFFERENCES.md before chasing a mismatch. A newly found GSI/JEDI difference is a
+ledger to-do, not a known difference: KNOWN_DIFFERENCES.md only gets a difference once the user says it
+is OK (and only the user marks it approved).
+
 Each set of experiments has a directory, DIR/NAME, with EXPDIR, COMROOT and `track`. `track` (T below) has
 settings.yaml, index.html, stats, and (once published) artifact.json and published_day. The April 2023
 set is /scratch4/BMC/gsienkf/Clara.Draper/conv_3dfgat.
@@ -36,8 +42,8 @@ T/published_day.
 Use CronCreate (hourly, at an off-minute). The prompt should be self-contained, with the full paths: run
 `track.py T/settings.yaml --day`; check the end of T/track.log for errors; if the day is newer than
 T/published_day, run `track.py T/settings.yaml --page`, republish, and tell the user what changed. If
-not, reply in one line. When the last day is published, delete the job, and tell the user to remove the
-lines from their crontab.
+not, reply in one line. When the last day is published, delete the job. `track.py` removes its own crontab
+line once the last cycle is saved; tell the user to remove the experiments' `rocotorun` lines.
 
 ## Check or resume in a new session
 

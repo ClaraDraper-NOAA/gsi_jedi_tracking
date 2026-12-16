@@ -3,9 +3,9 @@
 <title>/*TITLE*/</title>
 <meta name="claude:search" content="Dashboard comparing data assimilation experiments run with GSI and JEDI. It shows the objective function, number of observations, drift between the experiments, fit to observations (O-F and O-A) by report type, and increments, for each cycle, as line charts and tables with menus to choose the variable and cycle. Also an experiment tracker or monitoring page.">
 <style>
-:root{color-scheme:light;--page:#f6f6f5;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e6e6e4;--axis:#bdbdba;--s0:#257de0;--s1:#f47230;--s2:#00b894}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#2b2b2b;--axis:#555;--s0:#338ced;--s1:#e76624;--s2:#00a888}}
-:root[data-theme=dark]{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#2b2b2b;--axis:#555;--s0:#338ced;--s1:#e76624;--s2:#00a888}
+:root{color-scheme:light;--page:#f6f6f5;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e6e6e4;--axis:#bdbdba;--s0:#257de0;--s1:#f47230;--s2:#00b894;--s3:#f2a600;--s4:#ee7fac}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#2b2b2b;--axis:#555;--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05;--s4:#e24d8b}}
+:root[data-theme=dark]{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#2b2b2b;--axis:#555;--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05;--s4:#e24d8b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
 main{max-width:1240px;margin:0 auto;padding:20px 20px 60px}
@@ -18,7 +18,8 @@ select{font:inherit;color:inherit;background:var(--surface);border:1px solid var
 .key{width:14px;height:3px;border-radius:2px;display:inline-block}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:14px}
 .lines{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin:0 0 6px;font-size:12px}.lines svg{width:34px;height:8px;margin-right:-6px}.lines svg+*{margin:0}
-.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.wide{grid-column:1/-1}
+@media(max-width:1100px){.three{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:800px){.two,.three{grid-template-columns:1fr}}
 .card{background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:12px 14px;min-width:0;overflow-x:auto}
 .card+.card{margin-top:0}.stack>.card{margin-bottom:14px}
 svg{display:block;width:100%;overflow:visible}
@@ -37,11 +38,11 @@ details summary{cursor:pointer;color:var(--ink2);margin:4px 0 8px}
 <div class="bar"><span id="legend" style="display:flex;gap:16px;flex-wrap:wrap"></span>
 <label>Averages over <select id="cyc"></select></label></div>
 
-<p class="note">Each experiment has a different line width, so that they all show where they overlap. The number of observations read in is smaller for GSI, as it thins the AMVs and ASCAT first.</p>
-<div class="grid two" id="top"></div>
+<p class="note">Each experiment has a different line width, so that they all show where they overlap. The initial and final objective functions have separate scales, as the final value is much smaller.</p>
+<div class="grid three" id="top"></div>
 
 <h2>Drift from GSI</h2>
-<p class="note"><b>JEDI</b> is the difference between its analysis and GSI's, which builds up as each experiment cycles from its own forecasts. <b>JEDI from GSI</b> is the difference made by one analysis from the same background, so it has no drift. The gap between the two lines is the drift.</p>
+<p class="note"><b>JEDI</b> is the difference between its analysis and GSI's, which builds up as each experiment cycles from its own forecasts. <b>JEDI from GSI</b> is the difference made by one analysis from the same background, so it has no drift. It compares the increments, which is the same as comparing the analysis files, as the backgrounds are the same. The gap between the two lines is the drift.</p>
 <div class="row"><label>Variable <select id="dvar"></select></label></div>
 <div class="grid two" id="drift"></div><div class="grid two" id="driftprof" style="margin-top:14px"></div>
 
@@ -50,14 +51,22 @@ details summary{cursor:pointer;color:var(--ink2);margin:4px 0 8px}
 <h2>Observations</h2>
 <div class="row"><label>Variable <select id="var"></select></label><label>Observations <select id="typ"></select></label></div>
 <div class="grid two" id="obsts"></div>
+<h3 style="margin-top:18px">O&#8209;F on the same observations as GSI</h3>
+<p class="note">Each experiment's O&#8209;F compared with GSI's on only the observations that both assimilated, matched report by report, so differences in which observations are used drop out. A ratio above 1 means the experiment's background fits those observations less well than GSI's, as each system measures it. For <b>JEDI from GSI</b> the background is GSI's, so this is the difference made by JEDI's H(x) alone. Variable and observations are set above.</p>
+<div class="grid two" id="matchts"></div>
 <h3 style="margin-top:18px" id="bytitle"></h3>
-<p class="note">In the fit panels, the open circle is O&#8209;F and the filled circle is O&#8209;A. In the count panel, the pale bar is the total and the solid bar is the number assimilated. Variable and cycles are set above; all report types are shown.</p>
+<p class="note">In the fit panels, the open circle is O&#8209;F and the filled circle is O&#8209;A. In the count panel, the bar is the number assimilated. Variable and cycles are set above; all report types are shown.</p>
 <div class="card" id="bytype"></div>
 <details><summary>Show as a table</summary><div class="card"><table id="obstable"></table></div></details>
 
 <h2>Increments</h2>
 <div class="row"><label>Variable <select id="ivar"></select></label></div>
-<div class="grid" id="incts"></div><div class="grid" id="incprof" style="margin-top:14px"></div>
+<p class="note">The <b>increment</b> is read from the increment file. The <b>effective increment</b> is the change in the model: the forecast's hour-0 output minus the background. It shows how the model adds the increment, and also includes the first 5 minutes of the forecast. It is missing for JEDI from GSI, which has no forecast, and for cycles whose forecast files had already been deleted.</p>
+<h3 style="margin-top:18px">Increment</h3>
+<div class="grid three" id="incts"></div><div class="grid two" id="incprof" style="margin-top:14px"></div>
+<h3 style="margin-top:18px">Effective increment</h3>
+<p class="note" id="effcycles"></p>
+<div class="grid three" id="effts"></div><div class="grid two" id="effprof" style="margin-top:14px"></div>
 
 <h2>Notes</h2><ul class="note" id="notes"></ul>
 </main><div id="tip"></div>
@@ -70,28 +79,40 @@ const NAMES={120:'Radiosonde',220:'Radiosonde',221:'Pibal',181:'Land station',18
 const typeName=t=>`${t} ${NAMES[t]||''}`.trim();
 const order=GROUPS.flatMap(g=>g[1]);
 const state={on:D.exps.map(()=>true),cyc:'all',v:'t',typ:'all',iv:'t',dv:'t'};
-const colour=i=>`var(--s${i%3})`;
+const colour=i=>`var(--s${i%5})`;
 const cycLab=c=>`${c.slice(8)}Z ${+c.slice(6,8)} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[+c.slice(4,6)-1]}`;
 const int=x=>x==null?'–':Math.round(x).toLocaleString('en-US');
 const num=x=>{if(x==null||!isFinite(x))return'–';const a=Math.abs(x);return a===0?'0':a>=1000?int(x):x.toPrecision(3).includes('e')?x.toExponential(1):x.toFixed(a>=100?0:a>=10?1:a>=1?2:a>=0.1?3:a>=0.01?4:5)};
 const el=(tag,at={},par,txt)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;if(par)par.append(e);return e};
 const shown=()=>D.exps.map((e,i)=>({...e,i})).filter(e=>state.on[e.i]);
-const WIDTH=[8,5,2],RADIUS=[6,4.2,2.4];
-const key=i=>`<span class="key" style="background:${colour(i)};height:${WIDTH[i%3]}px"></span>`;
+const WIDTH=[8,5,2,2,2],RADIUS=[6,4.2,2.4,2.4,2.4];
+const key=i=>`<span class="key" style="background:${colour(i)};height:${WIDTH[i%5]}px"></span>`;
 
 // ---- Data ----
 const types=v=>{const s=new Set();D.exps.forEach(e=>Object.values(e.data).forEach(r=>Object.entries(r.obs||{}).forEach(([k,x])=>{const[a,t]=k.split('|');if(a===v&&x.used>0)s.add(+t)})));
   const rank=t=>{const i=order.indexOf(t);return i<0?1000+t:i};return[...s].sort((a,b)=>rank(a)-rank(b))};
+// O-A is left out for land 2 m T and q: JEDI's final H(x) reads its 2 m fields, which its analysis does not
+// update, so its O-A equals O-F there; GSI adds the lowest-level increment first (ledger F-34). Left out for
+// every experiment, so the O-A comparisons stay like for like.
+const NO_OA=new Set(['t|181','t|187','q|181','q|187']);
 // Combine the sums for some cycles and types
 function combine(e,cycles,v,ts){
   const r={total:0,used:0,of:[0,0,0],oa:[0,0,0]};let any=false;
   for(const c of cycles){const o=e.data[c]&&e.data[c].obs;if(!o)continue;any=true;
-    for(const t of ts){const x=o[v+'|'+t];if(!x)continue;r.total+=x.total;r.used+=x.used;for(const n of['of','oa'])for(let k=0;k<3;k++)r[n][k]+=x[n][k]}}
+    for(const t of ts){const x=o[v+'|'+t];if(!x)continue;r.total+=x.total;r.used+=x.used;for(const n of NO_OA.has(v+'|'+t)?['of']:['of','oa'])for(let k=0;k<3;k++)r[n][k]+=x[n][k]}}
   if(!any)return null;
   const f=s=>s[0]?{mean:s[1]/s[0],rms:Math.sqrt(s[2]/s[0])}:{mean:null,rms:null};
   // O-A is only used if all of the cycles have it
   const oaOk=cycles.every(c=>!(e.data[c]&&e.data[c].obs)||e.data[c].have_oa);
   return{total:r.total,used:r.used,of:f(r.of),oa:oaOk?f(r.oa):{mean:null,rms:null}};
+}
+// Matched O-F: this experiment and GSI, on the observations that both assimilated
+function combineM(e,cycles,v,ts){
+  let n=0,a=[0,0],b=[0,0],any=false;
+  for(const c of cycles){const o=e.data[c]&&e.data[c].matched;if(!o)continue;any=true;
+    for(const t of ts){const x=o[v+'|'+t];if(!x)continue;n+=x.n;for(let k=0;k<2;k++){a[k]+=x.of[k];b[k]+=x.ref[k]}}}
+  if(!any||!n)return null;
+  return{n,rms:Math.sqrt(a[1]/n),rmsRef:Math.sqrt(b[1]/n),ratio:Math.sqrt(a[1]/b[1]),dmean:(a[0]-b[0])/n};
 }
 const has=section=>{const E=D.exps.filter(e=>Object.values(e.data).some(x=>x[section]));
   return E.length?D.cycles.filter(c=>E.every(e=>e.data[c]&&e.data[c][section])):[]};
@@ -108,6 +129,7 @@ function ticks(lo,hi,n=4){const raw=(hi-lo)/n||1,p=10**Math.floor(Math.log10(raw
   const out=[];for(let x=Math.ceil(lo/s-1e-9)*s;x<=hi+s*1e-9;x+=s)out.push(Math.abs(x)<s*1e-9?0:x);return out}
 const tickLab=(x,ts)=>{const s=ts.length>1?Math.abs(ts[1]-ts[0]):1;return Math.abs(x)>=1e6?+(x/1e6).toFixed(2)+'M':s>=1?x.toLocaleString('en-US'):x.toFixed(Math.min(6,Math.max(0,Math.ceil(-Math.log10(s)+(String(+s.toPrecision(2)).match(/25$/)?1:0)))))};
 let later=[];
+const lineKey=(dashed,solid,sub)=>`<p class="sub lines">`+[['7 5',dashed],['',solid]].map(x=>`<svg viewBox="0 0 34 8"><line x1="0" x2="34" y1="4" y2="4" stroke="currentColor" stroke-width="2.5" stroke-dasharray="${x[0]}"/></svg>${x[1]}`).join('')+(sub?`<span>${sub}</span>`:'')+'</p>';
 const flush=()=>{const q=later;later=[];q.forEach(f=>f())};
 function card(par,title,none){const c=document.createElement('div');c.className='card';c.innerHTML=`<h3>${title}</h3>`;par.append(c);if(none)c.innerHTML+=`<div class="none">${none}</div>`;return c}
 function range(vals,zero){let lo=Math.min(...vals),hi=Math.max(...vals);if(zero){lo=Math.min(lo,0);hi=Math.max(hi,0)}const pad=(hi-lo)*.06||Math.abs(hi)*.05||1;
@@ -120,23 +142,27 @@ function series(par,title,get,opt={}){
   const vals=S.flatMap(s=>s.y.filter(v=>v!=null));
   if(!vals.length)return card(par,title,opt.none||'No data yet');
   const c=card(par,title);
-  if(opt.dashed)c.insertAdjacentHTML('beforeend',`<p class="sub lines">`+[['7 5',opt.dashed.name],['',opt.solid.name]].map(x=>`<svg viewBox="0 0 34 8"><line x1="0" x2="34" y1="4" y2="4" stroke="currentColor" stroke-width="2.5" stroke-dasharray="${x[0]}"/></svg>${x[1]}`).join('')+(opt.sub?`<span>${opt.sub}</span>`:'')+'</p>');
+  if(opt.dashed)c.insertAdjacentHTML('beforeend',lineKey(opt.dashed.name,opt.solid.name,opt.sub));
   later.push(()=>drawSeries(c,S,vals,title,opt));
+  return c;
 }
 function drawSeries(c,S,vals,title,opt){
   const W=Math.max(300,c.clientWidth-30),H=190,L=56,R=10,T=8,B=34,n=D.cycles.length;
-  const[lo,hi]=opt.range||range(vals,opt.zero),x=i=>L+(W-L-R)*(n>1?i/(n-1):.5),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  const[lo,hi]=opt.range||range(opt.incl!=null?[...vals,opt.incl]:vals,opt.zero),x=i=>L+(W-L-R)*(n>1?i/(n-1):.5),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':title});c.append(svg);
   const ts=ticks(lo,hi);
   ts.forEach(t=>{el('line',{x1:L,x2:W-R,y1:y(t),y2:y(t),stroke:t===0&&lo<0?'var(--axis)':'var(--grid)'},svg);el('text',{x:L-6,y:y(t)+4,'text-anchor':'end'},svg,tickLab(t,ts))});
   const skip=Math.ceil(n/14);
+  // on narrow charts, label the day only, and every other day if they would still overlap
+  const nd=Math.max(1,D.cycles.filter(c=>c.slice(8)==='00').length),dx=(W-L-R)/nd,short=dx<80,step=dx<42?2:1;let d=0;
   D.cycles.forEach((cy,i)=>{const z=cy.slice(8)==='00';
-    if(z||i===0&&n<4){el('line',{x1:x(i),x2:x(i),y1:H-B,y2:H-B+5,stroke:'var(--axis)'},svg);el('text',{x:x(i),y:H-B+18,'text-anchor':'middle'},svg,cycLab(cy))}});
+    if(z||i===0&&n<4){const show=!z||(d++%step===0);el('line',{x1:x(i),x2:x(i),y1:H-B,y2:H-B+5,stroke:'var(--axis)'},svg);
+      if(show)el('text',{x:x(i),y:H-B+18,'text-anchor':'middle'},svg,short?cycLab(cy).replace(/^\d+Z /,''):cycLab(cy))}});
   el('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,stroke:'var(--axis)'},svg);
   const cross=el('line',{y1:T,y2:H-B,stroke:'var(--axis)',visibility:'hidden'},svg);
   for(const s of S){let d='',pen=false;s.y.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i)+' '+y(v);pen=true});
-    el('path',{d,fill:'none',stroke:colour(s.e.i),'stroke-width':WIDTH[s.e.i%3],'stroke-linejoin':'round',...(s.dash?{'stroke-dasharray':'7 5'}:{})},svg);
-    s.y.forEach((v,i)=>{if(v!=null)el('circle',{cx:x(i),cy:y(v),r:RADIUS[s.e.i%3],fill:colour(s.e.i)},svg)})}
+    el('path',{d,fill:'none',stroke:colour(s.e.i),'stroke-width':WIDTH[s.e.i%5],'stroke-linejoin':'round',...(s.dash?{'stroke-dasharray':'7 5'}:{})},svg);
+    s.y.forEach((v,i)=>{if(v!=null)el('circle',{cx:x(i),cy:y(v),r:RADIUS[s.e.i%5],fill:colour(s.e.i)},svg)})}
   const hit=el('rect',{x:L-8,y:T,width:W-L-R+16,height:H-T,fill:'transparent'},svg);
   hit.onmousemove=ev=>{const b=svg.getBoundingClientRect(),px=(ev.clientX-b.left)*W/b.width,i=Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1))));
     cross.setAttribute('x1',x(i));cross.setAttribute('x2',x(i));cross.setAttribute('visibility','visible');
@@ -145,26 +171,30 @@ function drawSeries(c,S,vals,title,opt){
 }
 
 // Vertical profile on model levels
-function profile(par,title,name,v,zero,section='inc'){
-  const P=D.levels,S=shown().map(e=>{const r=rec(e,section).map(x=>x[v]).filter(x=>x&&x[name]);
-    return{e,x:r.length?P.map((_,k)=>name==='lev_rms'?Math.sqrt(avg(r.map(a=>a[name][k]**2))):avg(r.map(a=>a[name][k]))):null}}).filter(s=>s.x);
-  if(!S.length)return card(par,title,v==='ps'?'Not applicable for surface pressure':'No data yet');
-  const c=card(par,title);later.push(()=>drawProfile(c,S,title,zero));
+function profS(name,v,section){return shown().map(e=>{const r=rec(e,section).map(x=>x[v]).filter(x=>x&&x[name]);
+    return{e,x:r.length?D.levels.map((_,k)=>name==='lev_rms'?Math.sqrt(avg(r.map(a=>a[name][k]**2))):avg(r.map(a=>a[name][k]))):null}}).filter(s=>s.x)}
+function profile(par,title,name,v,zero,section='inc',rng=null,none='No data yet'){
+  const S=profS(name,v,section);
+  if(!S.length)return card(par,title,v==='ps'?'Not applicable for surface pressure':none);
+  const c=card(par,title);later.push(()=>drawProfile(c,S,title,zero,rng));
 }
-function drawProfile(c,S,title,zero){
+// the same scale for the increment and effective increment profiles
+function profRange(name,v,zero){const ks=D.levels.map((p,k)=>k).filter(k=>D.levels[k]>=10);
+  const a=['inc','eff'].flatMap(sec=>profS(name,v,sec).flatMap(s=>ks.map(k=>s.x[k]))).filter(x=>x!=null&&isFinite(x));return a.length?range(a,zero):null}
+function drawProfile(c,S,title,zero,rng=null){
   const P=D.levels,top=10,ks=P.map((p,k)=>k).filter(k=>P[k]>=top);
   const W=Math.max(300,c.clientWidth-30),H=320,L=46,R=12,T=8,B=28;
-  const[lo,hi]=range(S.flatMap(s=>ks.map(k=>s.x[k])),zero);
+  const[lo,hi]=rng||range(S.flatMap(s=>ks.map(k=>s.x[k])),zero);
   const lx=v=>L+(W-L-R)*(v-lo)/(hi-lo),lp=p=>T+(H-T-B)*Math.log(p/top)/Math.log(1013/top);
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':title});c.append(svg);
   const ts=ticks(lo,hi);ts.forEach(t=>{el('line',{x1:lx(t),x2:lx(t),y1:T,y2:H-B,stroke:t===0&&lo<0?'var(--axis)':'var(--grid)'},svg);el('text',{x:lx(t),y:H-B+16,'text-anchor':'middle'},svg,tickLab(t,ts))});
   [10,20,50,100,200,300,500,700,850,1000].forEach(p=>{el('line',{x1:L,x2:W-R,y1:lp(p),y2:lp(p),stroke:'var(--grid)'},svg);el('text',{x:L-6,y:lp(p)+4,'text-anchor':'end'},svg,p)});
   const cross=el('line',{x1:L,x2:W-R,stroke:'var(--axis)',visibility:'hidden'},svg);
-  S.forEach(s=>el('path',{d:ks.map((k,j)=>(j?'L':'M')+lx(s.x[k])+' '+lp(P[k])).join(''),fill:'none',stroke:colour(s.e.i),'stroke-width':WIDTH[s.e.i%3]},svg));
+  S.forEach(s=>el('path',{d:ks.map((k,j)=>(j?'L':'M')+lx(s.x[k])+' '+lp(P[k])).join(''),fill:'none',stroke:colour(s.e.i),'stroke-width':WIDTH[s.e.i%5],...(s.dash?{'stroke-dasharray':'7 5'}:{})},svg));
   const hit=el('rect',{x:L,y:T,width:W-L-R,height:H-T-B,fill:'transparent'},svg);
   hit.onmousemove=ev=>{const b=svg.getBoundingClientRect(),py=(ev.clientY-b.top)*H/b.height;const k=ks.reduce((a,q)=>Math.abs(lp(P[q])-py)<Math.abs(lp(P[a])-py)?q:a);
     cross.setAttribute('y1',lp(P[k]));cross.setAttribute('y2',lp(P[k]));cross.setAttribute('visibility','visible');
-    showTip(ev,`<b>${num(P[k])} hPa</b><br>`+S.map(s=>`${key(s.e.i)} ${s.e.label}: <b>${num(s.x[k])}</b>`).join('<br>'))};
+    showTip(ev,`<b>${num(P[k])} hPa</b><br>`+S.map(s=>`${key(s.e.i)} ${s.e.label}${s.name?', '+s.name:''}: <b>${num(s.x[k])}</b>`).join('<br>'))};
   hit.onmouseleave=()=>{hideTip();cross.setAttribute('visibility','hidden')};
 }
 
@@ -176,10 +206,10 @@ function byType(par){
   const W=Math.max(940,par.clientWidth-30),lane=15,gap=12,rh=E.length*lane+gap,T=46,B=26,H=T+rows.length*rh+B;
   const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Counts and fit by report type'});svg.style.minWidth='940px';par.append(svg);
   const label=190,cw=(W-label)/3,X=[0,1,2].map(k=>label+k*cw);
-  const maxN=Math.max(1,...rows.flatMap(o=>o.r.map(r=>r?r.total:0)));
+  const maxN=Math.max(1,...rows.flatMap(o=>o.r.map(r=>r?r.used:0)));
   const all=m=>rows.flatMap(o=>o.r.flatMap(r=>r?[r.of[m],r.oa[m]]:[])).filter(x=>x!=null);
   const unit=VARS[v][1];
-  ['Number per cycle: assimilated / total',`Mean (${unit})`,`RMS (${unit})`].forEach((s,k)=>el('text',{x:X[k],y:14,class:'ink','font-weight':600},svg,s));
+  ['Number assimilated per cycle',`Mean (${unit})`,`RMS (${unit})`].forEach((s,k)=>el('text',{x:X[k],y:14,class:'ink','font-weight':600},svg,s));
   const bw=cw-120,nx=n=>X[0]+bw*n/maxN;
   const sc=[null,all('mean'),all('rms')].map((a,k)=>{if(!a)return null;const[lo,hi]=range(a.length?a:[0,1],true),f=x=>X[k]+10+(cw-34)*(x-lo)/(hi-lo);
     const t=ticks(lo,hi);t.forEach(q=>{el('line',{x1:f(q),x2:f(q),y1:T-8,y2:H-B,stroke:q===0?'var(--axis)':'var(--grid)'},svg);el('text',{x:f(q),y:T-14,'text-anchor':'middle'},svg,tickLab(q,t))});return f});
@@ -187,18 +217,17 @@ function byType(par){
     el('line',{x1:0,x2:W,y1:y0-gap/2+1,y2:y0-gap/2+1,stroke:'var(--grid)'},svg);
     el('text',{x:0,y:y0+E.length*lane/2+4,class:'ink'},svg,typeName(o.t));
     o.r.forEach((r,i)=>{if(!r)return;const y=y0+i*lane+lane/2,col=colour(E[i].i),n=cy.filter(c=>E[i].data[c]&&E[i].data[c].obs).length||1;
-      el('rect',{x:X[0],y:y-4,width:nx(r.total)-X[0],height:8,rx:2,fill:col,opacity:.28},svg);
       el('rect',{x:X[0],y:y-4,width:nx(r.used)-X[0],height:8,rx:2,fill:col},svg);
-      el('text',{x:nx(r.total)+6,y:y+4},svg,`${int(r.used/n)} / ${int(r.total/n)}`);
+      el('text',{x:nx(r.used)+6,y:y+4},svg,`${int(r.used/n)}`);
       ['mean','rms'].forEach((m,k)=>{const f=sc[k+1],a=r.of[m],b=r.oa[m];
         if(a!=null&&b!=null)el('line',{x1:f(a),x2:f(b),y1:y,y2:y,stroke:col,'stroke-width':2},svg);
         if(b!=null)el('circle',{cx:f(b),cy:y,r:4,fill:col},svg);
         if(a!=null)el('circle',{cx:f(a),cy:y,r:4,fill:'var(--surface)',stroke:col,'stroke-width':2},svg)})});
     const hit=el('rect',{x:0,y:y0-gap/2,width:W,height:rh,fill:'transparent'},svg);
-    hit.onmousemove=ev=>showTip(ev,`<b>${typeName(o.t)}</b><br>`+o.r.map((r,i)=>`${key(E[i].i)} ${E[i].label}: `+(r?`assimilated ${int(r.used/cy.length)} of ${int(r.total/cy.length)}<br>&emsp;O−F mean ${num(r.of.mean)}, RMS ${num(r.of.rms)}<br>&emsp;O−A mean ${num(r.oa.mean)}, RMS ${num(r.oa.rms)}`:'–')).join('<br>'));
+    hit.onmousemove=ev=>showTip(ev,`<b>${typeName(o.t)}</b><br>`+o.r.map((r,i)=>`${key(E[i].i)} ${E[i].label}: `+(r?`assimilated ${int(r.used/cy.length)}<br>&emsp;O−F mean ${num(r.of.mean)}, RMS ${num(r.of.rms)}<br>&emsp;O−A mean ${num(r.oa.mean)}, RMS ${num(r.oa.rms)}`:'–')).join('<br>'));
     hit.onmouseleave=hideTip});
-  $('obstable').innerHTML='<tr><th>Report type</th><th>Experiment</th><th>Total</th><th>Assimilated</th><th>Mean O−F</th><th>Mean O−A</th><th>RMS O−F</th><th>RMS O−A</th></tr>'+
-    rows.flatMap(o=>o.r.map((r,i)=>r?`<tr><td>${typeName(o.t)}</td><td>${E[i].label}</td><td>${int(r.total/cy.length)}</td><td>${int(r.used/cy.length)}</td><td>${num(r.of.mean)}</td><td>${num(r.oa.mean)}</td><td>${num(r.of.rms)}</td><td>${num(r.oa.rms)}</td></tr>`:'')).join('');
+  $('obstable').innerHTML='<tr><th>Report type</th><th>Experiment</th><th>Assimilated</th><th>Mean O−F</th><th>Mean O−A</th><th>RMS O−F</th><th>RMS O−A</th></tr>'+
+    rows.flatMap(o=>o.r.map((r,i)=>r?`<tr><td>${typeName(o.t)}</td><td>${E[i].label}</td><td>${int(r.used/cy.length)}</td><td>${num(r.of.mean)}</td><td>${num(r.oa.mean)}</td><td>${num(r.of.rms)}</td><td>${num(r.oa.rms)}</td></tr>`:'')).join('');
 }
 
 function counts(e,cy){let total=0,used=0,any=false;for(const v of['t','q','ps','u']){const r=combine(e,cy,v,types(v));if(r){total+=r.total;used+=r.used;any=true}}return any&&cy.length?{total:total/cy.length,used:used/cy.length}:{}}
@@ -213,23 +242,27 @@ function overview(){
   cell('Initial',e=>avg(rec(e,'cost').map(r=>r.initial)),int);cell('Final',e=>avg(rec(e,'cost').map(r=>r.final)),int);
   const cy=pick('obs'),wt=(e,k)=>counts(e,cy)[k];
   head('Observations (a wind vector counts once)');
-  cell('Total',e=>wt(e,'total'),int);cell('Assimilated',e=>wt(e,'used'),int);
+  cell('Assimilated',e=>wt(e,'used'),int);
   const fit=(name,v,ts)=>['of','oa'].forEach(k=>cell(`${name}, RMS ${k==='of'?'O−F':'O−A'} (${VARS[v][1]})`,e=>{const r=combine(e,cy,v,ts);return r&&r[k].rms}));
   head('Fit to radiosondes');fit('Temperature','t',[120]);fit('Specific humidity','q',[120]);fit('Eastward wind','u',[220]);
+  const cm=pick('matched');
+  head('RMS O−F ÷ GSI’s, on the observations both assimilated');
+  for(const v of['t','q','ps','u','v'])cell(VARS[v][0],e=>{const r=combineM(e,cm,v,types(v));return r&&r.ratio},x=>x==null?'–':x.toFixed(4));
   head('RMS increment, all levels');
   for(const v in VARS)cell(`${VARS[v][0]} (${VARS[v][1]})`,e=>{const r=rec(e,'inc').map(x=>x[v]&&x[v].rms**2);const a=avg(r);return a==null?null:Math.sqrt(a)});
   head('RMS difference from the GSI analysis, all levels');
   for(const v in VARS)cell(`${VARS[v][0]} (${VARS[v][1]})`,e=>{const a=avg(rec(e,'diff').map(x=>x[v]&&x[v].rms**2));return a==null?null:Math.sqrt(a)});
   $('overview').innerHTML=rows.join('');
   const span=a=>a.length?`${a.length} (${cycLab(a[0])} to ${cycLab(a.at(-1))})`:'none yet';
-  $('common').textContent=state.cyc==='all'?`Averages use only the cycles that all of the experiments have, for each statistic. Objective function: ${span(has('cost'))}; observations: ${span(has('obs'))}; increments: ${span(has('inc'))}; differences: ${span(has('diff'))}.`:`Values for ${cycLab(state.cyc)} only.`;
+  $('common').textContent=state.cyc==='all'?`Averages use only the cycles that all of the experiments have, for each statistic. Objective function: ${span(has('cost'))}; observations: ${span(has('obs'))}; increments: ${span(has('inc'))}; differences: ${span(has('diff'))}; O−F on the same observations: ${span(has('matched'))}.`:`Values for ${cycLab(state.cyc)} only.`;
 }
 
 function draw(){
   overview();
   let g=$('top');g.innerHTML='';
-  series(g,'Objective function',null,{fmt:int,dashed:{name:'Initial',get:(e,c,r)=>r.cost&&r.cost.initial},solid:{name:'Final',get:(e,c,r)=>r.cost&&r.cost.final}});
-  series(g,'Number of observations',null,{fmt:int,zero:true,dashed:{name:'Read in',get:(e,c,r)=>r.obs&&counts(e,[c]).total},solid:{name:'Assimilated',get:(e,c,r)=>r.obs&&counts(e,[c]).used}});
+  series(g,'Initial objective function',(e,c,r)=>r.cost&&r.cost.initial,{fmt:int});
+  series(g,'Final objective function',(e,c,r)=>r.cost&&r.cost.final,{fmt:int});
+  series(g,'Number of observations assimilated',(e,c,r)=>r.obs&&counts(e,[c]).used,{fmt:int,zero:true});
   const dv=state.dv,du=VARS[dv][1],dif=k=>(e,c,r)=>r.diff&&r.diff[dv]&&r.diff[dv][k];
   g=$('drift');g.innerHTML='';
   series(g,`RMS difference from GSI (${du})`,dif('rms'),{zero:true});series(g,`Mean difference from GSI (${du})`,dif('mean'),{zero:true});
@@ -246,17 +279,34 @@ function draw(){
   const same=(m,zero)=>{const a=shown().flatMap(e=>D.cycles.flatMap(c=>{const x=combine(e,[c],v,sel);return x?[x.of[m],x.oa[m]]:[]})).filter(x=>x!=null);return a.length?range(a,zero):null};
   const rm=same('mean',true),rr=same('rms');
   g=$('obsts');g.innerHTML='';
-  series(g,'Number assimilated',ob(r=>r.used),{fmt:int,zero:true});series(g,'Total number',ob(r=>r.total),{fmt:int,zero:true});
+  series(g,'Number assimilated',ob(r=>r.used),{fmt:int,zero:true}).classList.add('wide');
   series(g,`Mean O−F (${un})`,ob(r=>r.of.mean),{zero:true,range:rm});series(g,`Mean O−A (${un})`,ob(r=>r.oa.mean),{zero:true,range:rm,none:noOA});
   series(g,`RMS O−F (${un})`,ob(r=>r.of.rms),{range:rr});series(g,`RMS O−A (${un})`,ob(r=>r.oa.rms),{range:rr,none:noOA});
+  const om=f=>(e,c)=>{const r=combineM(e,[c],v,sel);return r&&f(r)};
+  const noM='Needs the observation files of both this experiment and GSI';
+  g=$('matchts');g.innerHTML='';
+  series(g,'Number of observations matched',om(r=>r.n),{fmt:int,zero:true,none:noM}).classList.add('wide');
+  series(g,'RMS O−F ÷ GSI’s RMS O−F, same observations',om(r=>r.ratio),{none:noM,incl:1});
+  series(g,`Mean O−F minus GSI’s, same observations (${un})`,om(r=>r.dmean),{zero:true,none:noM});
   $('bytitle').textContent=`${VARS[v][0]}, by report type (${state.cyc==='all'?'all common cycles':cycLab(state.cyc)})`;
   byType($('bytype'));
   // Increments
-  const iv=state.iv,iu=VARS[iv][1],inc=k=>(e,c,r)=>r.inc&&r.inc[iv]&&r.inc[iv][k];
-  g=$('incts');g.innerHTML='';
-  series(g,`Mean (${iu})`,inc('mean'),{zero:true});series(g,`RMS (${iu})`,inc('rms'));series(g,`Largest magnitude (${iu})`,inc('max'));
+  const iv=state.iv,iu=VARS[iv][1],ig=(sec,k)=>(e,c,r)=>r[sec]&&r[sec][iv]&&r[sec][iv][k];
+  // the same scales for the increment and the effective increment, so they compare directly
+  const ir=(k,zero)=>{const a=shown().flatMap(e=>D.cycles.flatMap(c=>{const r=e.data[c];return r?['inc','eff'].map(sec=>ig(sec,k)(e,c,r)):[]})).filter(x=>x!=null&&isFinite(x));return a.length?range(a,zero):null};
+  const noEff='Not available: needs the forecast hour-0 output';
+  for(const[sec,id,word]of[['inc','incts','increment'],['eff','effts','effective increment']]){
+    g=$(id);g.innerHTML='';
+    series(g,`Mean ${word} (${iu})`,ig(sec,'mean'),{zero:true,range:ir('mean',true),none:sec==='eff'?noEff:undefined});
+    series(g,`RMS ${word} (${iu})`,ig(sec,'rms'),{range:ir('rms'),none:sec==='eff'?noEff:undefined});
+    series(g,`Largest ${word} magnitude (${iu})`,ig(sec,'max'),{range:ir('max'),none:sec==='eff'?noEff:undefined})}
+  const pm=profRange('lev_mean',iv,true),pr=profRange('lev_rms',iv,true);
   g=$('incprof');g.innerHTML='';
-  profile(g,`Mean by pressure, hPa (${iu})`,'lev_mean',iv,true);profile(g,`RMS by pressure, hPa (${iu})`,'lev_rms',iv,true);
+  profile(g,`Mean increment by pressure, hPa (${iu})`,'lev_mean',iv,true,'inc',pm);profile(g,`RMS increment by pressure, hPa (${iu})`,'lev_rms',iv,true,'inc',pr);
+  g=$('effprof');g.innerHTML='';
+  profile(g,`Mean effective increment by pressure, hPa (${iu})`,'lev_mean',iv,true,'eff',pm,noEff);profile(g,`RMS effective increment by pressure, hPa (${iu})`,'lev_rms',iv,true,'eff',pr,noEff);
+  const ec=pick('eff');
+  $('effcycles').textContent='On the same scales as the increment above. Not available for JEDI from GSI, which has no forecast.'+(state.cyc==='all'?` Profiles use the cycles that all of the other experiments have: ${ec.length?cycLab(ec[0])+' to '+cycLab(ec.at(-1))+' ('+ec.length+')':'none yet'}.`:'');
   flush();
 }
 
@@ -270,9 +320,9 @@ const vs=Object.entries(VARS).map(([k,x])=>`<option value="${k}">${x[0]}</option
 for(const[id,k]of[['cyc','cyc'],['var','v'],['typ','typ'],['ivar','iv'],['dvar','dv']])$(id).onchange=ev=>{state[k]=ev.target.value;draw()};
 $('notes').innerHTML=[
  'The GSI objective function is halved, as GSI leaves out the ½ that JEDI includes.',
- 'The total for GSI is the number after its thinning when reading, and for JEDI is the number in the files. They differ for AMVs and ASCAT.',
  'O−F and O−A are for the assimilated observations. Observations are combined without weighting, so “All” mixes levels and types with different errors.',
  'O−A needs DIAG_ANL_LOOP="02" in config.analdiag (GSI) and FGAT_FINAL_EVAL: "YES" (JEDI). Without the JEDI setting, it compares every observation to the analysis at the central time, so is not shown.',
+ 'O−A leaves out land 2 m temperature and humidity (types 181 and 187), in every experiment. JEDI computes their H(x) from its 2 m fields, which its analysis does not update, so its O−A for them equals its O−F; GSI adds the lowest-level increment to its 2 m fields first. Recomputed the GSI way, JEDI fits these observations as closely as GSI does. O−F includes them.',
  'Increment statistics are weighted by area. Over all levels, they are the average over the model levels (not weighted by mass). Profiles use nominal pressures.'
 ].map(x=>`<li>${x}</li>`).join('');
 draw();let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(draw,150)});

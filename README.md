@@ -2,7 +2,8 @@
 
 Sets up GSI and JEDI conventional obs 3DVar-FGAT experiments in global-workflow, and makes a web page
 comparing them: the objective function, number of observations, drift between GSI and JEDI (the
-difference between their analyses), fit to the observations (O-F and O-A), and increments.
+difference between their analyses), fit to the observations (O-F and O-A), O-F against GSI's on only the observations that both
+assimilated (matched report by report), and increments.
 
 | File | What it does |
 |---|---|
@@ -10,6 +11,8 @@ difference between their analyses), fit to the observations (O-F and O-A), and i
 | `track.py` | Saves statistics for new cycles, and updates the web page (`index.html`) |
 | `page.html` | Template for the web page |
 | `example_settings.yaml` | Example of the tracking settings, for experiments set up by hand |
+| `LEDGER.md` | Findings, decisions, experiments and to-dos, in order (append only) |
+| `KNOWN_DIFFERENCES.md` | Known differences between GSI and JEDI: check before investigating a mismatch |
 | `skill/SKILL.md` | Instructions for Claude Code (linked from `~/.claude/skills/track-experiments`) |
 
 ## Use
@@ -22,13 +25,20 @@ By hand:
 ./setup_experiments.py NAME --gw /path/to/global-workflow --dir /path/for/experiments --crontab
 ```
 
+`--case C192` uses the case files `C192_conv_3dfgat_{gsi,jedi}.yaml` (default: C384). If the case
+files read their initial conditions and IODA files from `ICS_ROOT` and `IODA_ROOT` (made by the
+clone's `make_ics.sh` and `make_ioda.sh`), export those first; otherwise they default to `DIR/NAME/ICSDIR`
+and `DIR/NAME/OBSFORGE`.
+
 This creates two experiments in `DIR/NAME`. `NAME_gsi` cycles GSI, and also runs JEDI from the same
 backgrounds ("JEDI from GSI"). `NAME_jedi` cycles JEDI. `--crontab` starts them, and runs `track.py`
 every 30 minutes. Without it, the crontab lines are printed instead. Open `DIR/NAME/track/index.html`
 in a browser to see the page.
 
 The crontab entry for `track.py` has to run during the experiments, as the workflow deletes most of the
-files it uses after 24 hours of cycling. Remove the lines from your crontab when they finish.
+files it uses after 24 hours of cycling. Once it has saved all of the statistics for the last cycle, it
+removes its own line from the crontab (keeping a copy in `track/crontab.before_removal`). The
+`rocotorun` lines for the experiments stay: remove them when the experiments finish.
 
 ## Requirements
 
