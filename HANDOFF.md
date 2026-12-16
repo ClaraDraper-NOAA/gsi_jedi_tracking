@@ -99,9 +99,10 @@ $PY $P/check_run.py $T/stats              # serious errors (counts, cost, fit) b
 rocotostat -d <EXPDIR>/conv_C192_202609_gsi/conv_C192_202609_gsi.db -w <...>.xml | tail
 ```
 
-**The page.** [PAGE.md](PAGE.md) explains how to rebuild it with `make_page.py`, on Ursa or on another
-machine from a packed copy of the statistics. It also has a prompt to give Claude there. Summary
-statistics may be shared; the observations may not.
+**The page.** The crontab publishes it to GitHub Pages after each collection:
+https://claradraper-noaa.github.io/gsi_jedi_tracking/conv_C192_202609/ (PAGE.md, section 0). The
+claude.ai link (https://claude.ai/artifact/Cs82MFSADmsHWgwM4s7HPX) only updates when Claude republishes
+it. PAGE.md also explains how to rebuild the page by hand, on Ursa or elsewhere.
 
 A SERIOUS line from check_run.py on a new cycle means the two systems' counts or costs differ by more than
 the thresholds (counts under half the other side's, totals or costs off by more than 10%). The GOES problem

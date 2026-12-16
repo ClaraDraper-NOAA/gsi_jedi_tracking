@@ -13,7 +13,7 @@ Rules:
 
 ## Open
 
-To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2), T-22 (sonde surge 12Z 3 Sep).
+To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2), T-22 (sonde surge 12Z 3 Sep: cause F-36; cost difference and fix open).
 Running: E-2 (extended to 10 Sep, E-6). Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
 
 ## Entries
@@ -735,3 +735,27 @@ GitHub repository on that basis. Added `make_page.py` (the page from saved stati
 PyYAML, no netCDF4 or rstprod group, so it runs off Ursa; `track.py` now imports its page code from it),
 `pack_stats.sh` and PAGE.md (how to make the page on Ursa or on another machine, with a prompt for Claude).
 make_page.py gives the same index.html as `track.py --page`.
+
+**F-36** 2026-12-16 · finding · Answers most of T-22 (F-35, 12Z 3 Sep). At that cycle about half of the
+radiosonde stations reported their profile twice: 276 stations have two reports at 500 hPa, against 2 at
+12Z 2 Sep, so the dump has 148,609 sonde T (type 120) against 74,617. Within that, 23,832 groups of
+reports have the same lat/lon/pressure, and 23,799 of them also have the same value and time: exact
+duplicates. GSI rejects one of each pair. Its duplicate check in setupt (lat/lon/pressure match for
+non-surface types) keeps only the report closest to the analysis time, because the comparison sets
+`l_closeobs=.true.` (MATCH_GSI_JEDI, config.anal). 26,403 of GSI's 28,370 rejected sonde T are in these
+groups; the rest are ordinary QC (prep QC 13–15, gross check). The diags give these use = −1 with prep QC 2
+and setup QC 0. JEDI has no duplicate check across reports for T/q/winds (filter_sonde_ps.py only does
+ps, D-9), so it assimilates both copies: about 24k T and 26k wind levels at double weight. Not the HD-raob
+rule (GSI found 0 HD stations). The near-duplicates that are left (second reports with different
+positions or levels) are kept by both systems. Still open from F-35: why JEDI-from-GSI's initial cost is
+12% *below* GSI's, given that JEDI has more obs. Only this cycle in 1–6 Sep has the surge. Possible
+fix: a duplicate filter for prepbufr_adpupa in JEDI (UFO thinning by station/pressure/time, or extend
+filter_sonde_ps.py to T/q/uv). That's a design choice for the user.
+
+**D-34** 2026-12-16 · decision (user) · Publish the page automatically, so it keeps updating without
+Claude: GitHub Pages from the `gh-pages` branch of ClaraDraper-NOAA/gsi_jedi_tracking. `publish_pages.sh
+TRACK_DIR` runs from the crontab line after `track.py`, and pushes only when the page changes. A new
+`pages: true` setting makes `track.py --cron` add the script to the line. conv_C192_202609 is at
+https://claradraper-noaa.github.io/gsi_jedi_tracking/conv_C192_202609/ (crontab backup
+`track/crontab.before_pages`; settings backup `settings.yaml.pre_pages`). The claude.ai page stays as
+it is, updated only by Claude.

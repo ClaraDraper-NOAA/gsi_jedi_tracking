@@ -11,6 +11,7 @@ assimilated (matched report by report), and increments.
 | `track.py` | Saves statistics for new cycles, and updates the web page (`index.html`) |
 | `page.html` | Template for the web page |
 | `make_page.py` | Makes the web page from saved statistics only (Python 3 + PyYAML; see `PAGE.md`) |
+| `publish_pages.sh` | Publishes a set's page to GitHub Pages from the crontab (`pages: true`; `PAGE.md`) |
 | `pack_stats.sh` | Packs the statistics to make the page on another machine (`PAGE.md`) |
 | `check_run.py` | Flags serious GSI/JEDI differences per cycle |
 | `example_settings.yaml` | Example of the tracking settings, for experiments set up by hand |

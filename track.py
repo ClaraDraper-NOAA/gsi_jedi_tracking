@@ -574,8 +574,12 @@ def main():
     settings = yaml.safe_load(args.settings.read_text())
     out_dir = Path(settings['output'])
     if args.cron:
-        print(f"*/30 * * * * {sys.executable} {Path(__file__).resolve()} {args.settings.resolve()}"
-              f" >> {out_dir}/track.log 2>&1")
+        line = (f"*/30 * * * * {sys.executable} {Path(__file__).resolve()} {args.settings.resolve()}"
+                f" >> {out_dir}/track.log 2>&1")
+        if settings.get('pages'):
+            # then publish the page to GitHub Pages (publish_pages.sh; PAGE.md)
+            line += f"; {HERE / 'publish_pages.sh'} {out_dir} >> {out_dir}/track.log 2>&1"
+        print(line)
         return
 
     if args.day:

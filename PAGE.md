@@ -8,6 +8,25 @@ self-contained file that opens in any browser, with no server and no internet co
 The statistics are summaries (counts, costs, RMS), not observations, so they can leave Ursa. The
 observations, diag files and IODA files must not.
 
+## 0. Automatically, on GitHub Pages
+
+If `settings.yaml` has `pages: true`, the crontab line from `track.py SETTINGS --cron` runs
+`publish_pages.sh` after each `track.py` run. It copies `index.html` to the `gh-pages` branch of
+this repository, but only when the page has changed. The page is then at
+
+    https://claradraper-noaa.github.io/gsi_jedi_tracking/<set name>/
+
+(conv_C192_202609: https://claradraper-noaa.github.io/gsi_jedi_tracking/conv_C192_202609/), and the
+front page https://claradraper-noaa.github.io/gsi_jedi_tracking/ lists every set. GitHub takes about a
+minute to show a new version. The gh-pages clone is kept in `../gsi_jedi_tracking_pages`; don't edit it
+by hand. Pushing uses the git credentials stored on Ursa (`credential.helper store`). If they expire,
+`track.log` shows the push failing; `index.html` on Ursa keeps updating. To fix it, log in again
+(`gh auth login`, HTTPS) and check that `git push` works without a prompt.
+
+To stop publishing a set, take `pages: true` out of its settings and remove the
+`; .../publish_pages.sh ...` part of its crontab line. To take a set off the site, delete its folder
+from the gh-pages branch, commit and push.
+
 ## 1. On Ursa, without Claude
 
 ```
