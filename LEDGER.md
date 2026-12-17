@@ -13,7 +13,7 @@ Rules:
 
 ## Open
 
-To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2).
+To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2), T-23 (ship T: F-37).
 Running: none (E-2 finished, E-7). Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
 
 ## Entries
@@ -771,3 +771,24 @@ GSI, JEDI from GSI and JEDI. No failed jobs. The new IODA obs (6–10 Sep) gave 
 systems agreed. JEDI vs GSI had no drift warnings at any cycle. The only check_run SERIOUS flag in the
 whole run is 12Z 3 Sep (F-35, F-36, D-35); the WARNs are the known Himawari 242 counts. The tracking
 crontab line removed itself after the last cycle; the final page is on GitHub Pages and claude.ai.
+
+**F-37** 2026-12-17 · finding · Ship/buoy (180) T, run 2: JEDI uses about 260 fewer per cycle than GSI (about
+1,200 against 1,470, 18%, steady in every cycle; JEDI from GSI the same, so it is QC, not the background).
+q and ps differ by only about 1%. At 00Z 6 Sep, matching reports by station, position and time: 333 that
+GSI used were rejected by JEDI (all prepbufr QM 2), and 124 that JEDI used were not used by GSI.
+- 255 have flag 17 (diffref) from the `Difference Check` in `prepbufr_sfcshp.yaml.j2`, which rejects T and
+  Tv where |MetaData/pressure − GeoVaLs/air_pressure_at_surface| > 10 hPa. In global GSI (setupt.f90) the
+  10 hPa test applies only with `twodvar_regional`; otherwise an obs below the model surface is kept with
+  its error inflated (rlow/ramp), and rejected only if more than 4 model levels away (drpx). The rejected
+  reports are coastal (Italian buoys 61002xx, the German Bight and Elbe, the Mediterranean, Norway), where
+  the C192 surface is raised by land. Stations with a diffref rejection account for 244 of the 210-report
+  net gap at that cycle (the remainder is offset by reports JEDI uses and GSI does not).
+- 78 have Tv flag 16 (thinned): `Temporal Thinning` keeps one report per station ID in the window. GSI
+  (`l_closeobs`) removes duplicates only at the same position, so it keeps a moving ship's reports at
+  different positions, or a second report at the same time. Mostly this changes which report is kept
+  rather than the count (per station, the net count difference is 1 for 259 stations, −1 for 53).
+
+**T-23** 2026-12-17 · to-do · Ship/buoy T (F-37): decide whether JEDI should follow global GSI, i.e. drop or
+widen the 10 hPa `Difference Check` for T in `prepbufr_sfcshp.yaml.j2` and inflate the error below the
+model surface instead, and whether ship T thinning should be by station and position, as GSI's is. For
+the user to decide.
