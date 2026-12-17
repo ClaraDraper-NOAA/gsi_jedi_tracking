@@ -792,3 +792,13 @@ GSI used were rejected by JEDI (all prepbufr QM 2), and 124 that JEDI used were 
 widen the 10 hPa `Difference Check` for T in `prepbufr_sfcshp.yaml.j2` and inflate the error below the
 model surface instead, and whether ship T thinning should be by station and position, as GSI's is. For
 the user to decide.
+
+**F-38** 2026-12-17 · finding · GSI obs errors for the ship T that JEDI's 10 hPa check rejects (F-37, 00Z 6 Sep,
+255 reports): all have input error 2.5 K, but in GSI's final error 234 have 1e10 K (the `drpx` term in
+setupt.f90) and the other 21 have 20 to 39 K (the below-surface ramp). Together they contribute 0.0% of the
+type-180 T Jo and of the summed 1/error², so they have no effect on GSI's analysis; GSI keeps
+Analysis_Use_Flag = 1 for them, which is why they count as "used". For comparison, the ship T used by both
+systems have a median final error of 2.9 K. So the F-37 count gap is bookkeeping, not a difference in the
+analysis. The tracker's GSI "used" counts (Analysis_Use_Flag) include such zero-weight obs (248 of the 1,471
+GSI-used type-180 T at that cycle have final error > 100 K). The 77 thinned reports are not like this: they
+have ordinary errors (median 2.8 K) and 11% of the type-180 T Jo.
