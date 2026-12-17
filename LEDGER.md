@@ -14,7 +14,7 @@ Rules:
 ## Open
 
 To-dos: T-2, T-4, T-5, T-6, T-7, T-8, T-11 (recheck after D-17 restart; F-30), T-18 (thinning; user to discuss), T-20, T-21 (2 m O-A: page done, option 2).
-Running: E-2 (extended to 10 Sep, E-6). Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
+Running: none (E-2 finished, E-7). Before starting T-10 to T-12, ask the user: they have information on some of them (D-8).
 
 ## Entries
 
@@ -765,3 +765,9 @@ another cycle (a different day) has the same surge of duplicated profiles, fix i
 `filter_sonde_ps.py` (the D-9 script run after obsForge) to remove the duplicate T/q/uv reports as GSI
 does with `l_closeobs`, rather than adding a UFO filter. Closes T-22, except that the 12% initial-cost
 difference at that cycle is still unexplained (it's left as it is).
+
+**E-7** 2026-12-17 · experiment · Run 2, extended (E-6), finished: all 40 cycles (00Z 1 Sep to 18Z 10 Sep) for
+GSI, JEDI from GSI and JEDI. No failed jobs. The new IODA obs (6–10 Sep) gave counts like 1–5 Sep, and the
+systems agreed. JEDI vs GSI had no drift warnings at any cycle. The only check_run SERIOUS flag in the
+whole run is 12Z 3 Sep (F-35, F-36, D-35); the WARNs are the known Himawari 242 counts. The tracking
+crontab line removed itself after the last cycle; the final page is on GitHub Pages and claude.ai.

@@ -75,7 +75,7 @@ anything, tag the commits run 2 used: `exp/C192_202609_run2` on global-workflow_
 GDASApp 9ff87cac. The patch and the uncommitted GOES template aren't in any commit, so save
 `git diff` from both trees next to the tag.
 
-## 3. Run 2 (conv_C192_202609): extended to 18Z 10 Sep 2026
+## 3. Run 2 (conv_C192_202609): extended to 18Z 10 Sep 2026, finished 2026-12-17 (ledger E-7)
 
 The first 5 days (00Z 1 Sep to 18Z 5 Sep) finished on 2026-12-16. JEDI vs GSI had no drift warnings, and
 the only serious check_run flag was F-35 (sonde surge at 12Z 3 Sep), which isn't a fault. The same day
