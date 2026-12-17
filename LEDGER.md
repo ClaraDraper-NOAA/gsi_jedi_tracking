@@ -802,3 +802,13 @@ systems have a median final error of 2.9 K. So the F-37 count gap is bookkeeping
 analysis. The tracker's GSI "used" counts (Analysis_Use_Flag) include such zero-weight obs (248 of the 1,471
 GSI-used type-180 T at that cycle have final error > 100 K). The 77 thinned reports are not like this: they
 have ordinary errors (median 2.8 K) and 11% of the type-180 T Jo.
+
+**F-39** 2026-12-17 · finding · Sonde O-F and O-A spike at 06Z 8 Sep (T O-F 2.7 K, q 4.2 g/kg, against about
+1.2 and 1.0 usually; O-A barely lower), in all three experiments alike. It is one station: 60096 (Dakhla,
+23.7N 16.0W), 88% of the type-120 T and 94% of the q sum of squared O-F; without it the cycle's RMS is
+0.9 K and 1.0 g/kg. It reported two ascents. The first (about 04:35Z) is a short profile from the
+surface to 851 hPa with impossible values between 940 and 990 hPa (T up to 364 K, q up to 50 g/kg); the
+second (about 05:10Z) is normal (O-F RMS 1.6 K). Both systems rejected the worst levels by the gross check
+but used the rest of the first ascent with inflated errors (5–9 K): GSI 29 T levels with |O-F| > 10 K,
+JEDI from GSI 29 (22 Tv, 7 T). They were not fitted (O-A still 30–38 K), but GSI's analysis has a +2 to +4 K
+T increment in the lowest 16 levels at the station. Not a GSI/JEDI difference: the same data error in both.
